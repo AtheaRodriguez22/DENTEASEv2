@@ -1,0 +1,77 @@
+<?php
+// admin/appointment-action.php - every status change goes through here (POST only).
+require_once __DIR__ . '/../includes/admin-boot.php';
+require_once __DIR__ . '/includes/appt-lib.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('appointments.php');
+}
+csrf_check();
+
+$pdo    = db();
+$id     = (int)($_POST['id'] ?? 0);
+$action = $_POST['action'] ?? '';
+$from   = $_POST['from'] ?? 'view';
+$back   = $from === 'dashboard' ? 'dashboard.php' : ($from === 'list' ? 'appointments.php' : 'appointments.php?view=' . $id);
+
+$st = $pdo->prepare('SELECT * FROM appointments WHERE appointment_id = ?');
+$st->execute([$id]);
+$a = $st->fetch();
+if (!$a) {
+    flash_set('error', 'That appointment no longer exists.');
+    redirect('appointments.php');
+}
+$status = $a['status'];
+
+switch ($action) {
+    case 'approve':
+        if ($status !== 'pending') { flash_set('error', 'Only pending requests can be approved.'); break; }
+        change_status($id, 'confirmed');
+        flash_set('success', 'Appointment #' . $id . ' approved.');
+        break;
+
+    case 'reject':
+        $reason = trim($_POST['reason'] ?? '');
+        if ($status !== 'pending') { flash_set('error', 'Only pending requests can be rejected.'); break; }
+        if ($reason === '' || strlen($reason) > 255) { flash_set('error', 'Enter a reason (up to 255 characters).'); break; }
+        change_status($id, 'rejected', $reason);
+        flash_set('success', 'Appointment #' . $id . ' rejected.');
+        break;
+
+    case 'complete':
+    case 'no_show':
+        if ($status !== 'confirmed') { flash_set('error', 'Only confirmed appointments can be marked completed or no-show.'); break; }
+        change_status($id, $action === 'complete' ? 'completed' : 'no_show');
+        flash_set('success', 'Appointment #' . $id . ' updated.');
+        break;
+
+    case 'reschedule':
+        $date = $_POST['date'] ?? '';
+        $time = $_POST['time'] ?? '';
+        if (!in_array($status, ['pending', 'confirmed'], true)) { flash_set('error', 'Only pending or confirmed appointments can be rescheduled.'); break; }
+        if (!$a['dentist_id']) { flash_set('error', 'This appointment has no dentist assigned.'); break; }
+        if (!valid_date($date) || $date < date('Y-m-d')) { flash_set('error', 'Pick a valid date that is not in the past.'); break; }
+        if (!in_array($time, free_slots((int)$a['dentist_id'], $date, $id), true)) { flash_set('error', 'That slot is no longer available.'); break; }
+        $pdo->prepare('UPDATE appointments SET appt_date = ?, appt_time = ? WHERE appointment_id = ?')->execute([$date, $time . ':00', $id]);
+        $pdo->prepare('INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)')
+            ->execute([$id, $_SESSION['user_id'], $status, $status, 'Rescheduled to ' . $date . ' ' . $time]);
+        flash_set('success', 'Appointment #' . $id . ' moved to ' . fmt_date($date) . ', ' . fmt_time($time) . '.');
+        break;
+
+    case 'notes':
+        $notes = trim($_POST['notes'] ?? '');
+        if (strlen($notes) > 2000) { flash_set('error', 'Notes are limited to 2000 characters.'); break; }
+        $pdo->prepare('UPDATE appointments SET admin_notes = ? WHERE appointment_id = ?')->execute([$notes !== '' ? $notes : null, $id]);
+        flash_set('success', 'Notes saved.');
+        break;
+
+    case 'delete':
+        $pdo->prepare('DELETE FROM appointments WHERE appointment_id = ?')->execute([$id]);
+        flash_set('success', 'Appointment #' . $id . ' deleted.');
+        $back = 'appointments.php';
+        break;
+
+    default:
+        flash_set('error', 'Unknown action.');
+}
+redirect($back);
