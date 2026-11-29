@@ -20,6 +20,18 @@
   if (scrim) scrim.addEventListener('click', function () { setMenu(false); });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') setMenu(false); });
 
+  // Sidebar dropdowns: remember which groups the admin opened.
+  var KEY = 'deNavOpen', saved = [];
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
+  document.querySelectorAll('details.nav-drop').forEach(function (d) {
+    if (saved.indexOf(d.dataset.group) > -1) d.open = true;
+    d.addEventListener('toggle', function () {
+      var open = [];
+      document.querySelectorAll('details.nav-drop[open]').forEach(function (x) { open.push(x.dataset.group); });
+      try { localStorage.setItem(KEY, JSON.stringify(open)); } catch (e) {}
+    });
+  });
+
   // Confirmation before risky actions:  <form data-confirm="Delete this record?">
   document.querySelectorAll('form[data-confirm]').forEach(function (f) {
     f.addEventListener('submit', function (ev) {

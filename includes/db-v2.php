@@ -3,7 +3,7 @@
 $servername = "localhost";
 $username   = "root";
 $password   = "";
-$database   = "dentease_v2_db";
+$database   = "dentease_db";
 
 $conn = new mysqli($servername, $username, $password, $database);
 

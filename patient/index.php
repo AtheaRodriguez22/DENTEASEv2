@@ -1,13 +1,10 @@
 <?php
 session_name("dentease_v2");
 session_start();
-if (!isset($_SESSION["user_id"])) {
-    header("Location: signin-login-v2.php");
-    exit;
-}
+
 header("Cache-Control: no-store, no-cache, must-revalidate");
 $isLoggedIn = isset($_SESSION["user_id"]);
-$userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
+$userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"] ?? "")[0] : "";
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,20 +13,19 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DentEase | Real-Time Dentist Availability & Booking</title>
 
-<link rel="icon" href="denteaselogo.png">
-
+<link rel="icon" href="assets/denteaselogo.png">
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles-v2.css">
+<link rel="stylesheet" href="css/styles-v2.css">
 </head>
 <body>
 
 <nav class="de-navbar navbar navbar-expand-lg">
   <div class="container-narrow d-flex align-items-center justify-content-between">
     <a class="navbar-brand" href="index.php">
-      <img src="denteaselogo.png" alt="DentEase logo">
+      <img src="assets/denteaselogo.png" alt="DentEase logo">
       DentEase
     </a>
     <button class="navbar-toggler d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#deNav">
@@ -109,7 +105,7 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
         <div class="label">Accredited HMOs accepted at partner clinics</div>
       </div>
       <div class="stat-card">
-        <div class="num">7 days</div>
+        <div class="num">6 days</div>
         <div class="label">A week of clinic hours, Mon–Sat coverage</div>
       </div>
     </div>
@@ -149,7 +145,7 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
   <div class="container-narrow">
     <div class="de-footer-grid">
       <div>
-        <div class="brand"><img src="denteaselogo.png" alt="DentEase logo">DentEase</div>
+        <div class="brand"><img src="assets/denteaselogo.png" alt="DentEase logo">DentEase</div>
         <p>A real-time dentist availability, appointment booking, and info reader — all in one place.</p>
       </div>
       <div>
@@ -172,22 +168,22 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
       <div>
         <h5>Contact</h5>
         <ul>
-          <li><a href="mailto:denteaseclinicAi@gmail.com">denteaseclinicAi@gmail.com</a></li>
+          <li><a href="mailto:denteaseclinic@gmail.com">denteaseclinic@gmail.com</a></li>
           <li>0991-278-2217</li>
           <li>Barangay Soro-Soro, Biñan City, Laguna</li>
         </ul>
       </div>
     </div>
     <div class="de-footer-bottom">
-         <span>© 2026 DentEase. Webdev project by Rodriguez, Athea — PUP Biñan.</span>
-      <span>Made by BSIT student· Polytechnic University of the Philippines</span>
+         <span>© 2026 DentEase. Final Project Database Administration & Web Development, Group 6 &mdash; PUP Bi&ntilde;an.</span>
+      <span>Made by BSIT students · Polytechnic University of the Philippines</span>
     </div>
   </div>
 </footer>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="script-v2.js"></script>
+<script src="js/script-v2.js"></script>
 </body>
 </html>
 

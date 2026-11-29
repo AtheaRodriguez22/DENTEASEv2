@@ -64,6 +64,9 @@ function icon(string $name): string
         'moon'      => '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
         'menu'      => '<path d="M4 6h16M4 12h16M4 18h16"/>',
         'plus'      => '<path d="M12 5v14M5 12h14"/>',
+        'chevron'   => '<path d="M6 9l6 6 6-6"/>',
+        'activity'  => '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+        'layers'    => '<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/>',
     ];
     return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
          . ($p[$name] ?? '') . '</svg>';

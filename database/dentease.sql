@@ -193,7 +193,7 @@ INSERT INTO settings (skey, svalue) VALUES
  ('clinic_name', 'DentEase'),
  ('address',     'Barangay Soro-Soro, Binan City, Laguna'),
  ('phone',       '0991-278-2217'),
- ('email',       'denteaseclinicAI@gmail.com'),
+ ('email',       'denteaseclinic@gmail.com'),
  ('hours',       'Mon-Fri 9:00 AM-6:00 PM, Sat 9:00 AM-2:00 PM, Sunday closed');
 
 -- Demo appointments with Dr. Reyes, dated around the next Monday (all on working days).

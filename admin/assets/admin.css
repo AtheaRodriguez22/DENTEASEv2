@@ -270,6 +270,19 @@ textarea {
 @media (max-width: 700px) { .day-grid { grid-template-columns: 70px 60px 1fr 1fr; } }
 
 /* ---------- Match the patient site: logo and footer ---------- */
-.brand-logo { height: 30px; width: auto; }
+.brand-logo { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #fff; object-fit: contain;
+              padding: 2px; box-shadow: 0 0 0 2px var(--side-line); }
 .admin-foot { margin-top: auto; padding: 16px 24px; border-top: 1px solid var(--line); color: var(--muted);
               font-size: 12.5px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Sidebar dropdown groups ---------- */
+.nav-drop { margin-bottom: 2px; }
+.nav-drop > summary { list-style: none; cursor: pointer; user-select: none; }
+.nav-drop > summary::-webkit-details-marker { display: none; }
+.sum-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.sum-right .ico { width: 16px; height: 16px; transition: transform .15s ease; }
+.nav-drop[open] .sum-right .ico { transform: rotate(180deg); }
+.nav-drop[open] .sum-right .count { display: none; }       /* the items show their own badges once open */
+.nav-sub { margin: 2px 0 6px 19px; padding-left: 10px; border-left: 1px solid var(--side-line); }
+.nav-sub .nav-link { padding: 6px 10px; font-size: 13.5px; font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .sum-right .ico { transition: none; } }

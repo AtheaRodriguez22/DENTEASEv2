@@ -1,13 +1,30 @@
 <?php
 session_name("dentease_v2");
 session_start();
-if (!isset($_SESSION["user_id"])) {
-    header("Location: signin-login-v2.php");
-    exit;
-}
+
 header("Cache-Control: no-store, no-cache, must-revalidate");
 $isLoggedIn = isset($_SESSION["user_id"]);
-$userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
+$userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"] ?? "")[0] : "";
+
+require_once __DIR__ . "/../includes/db-v2.php";
+$dentists = $conn->query("SELECT id, name FROM dentists WHERE is_active = 1 ORDER BY name");
+
+// What the patient typed last time, if the booking was sent back
+$old   = $_SESSION["booking_data"] ?? [];
+$error = $_SESSION["booking_error"] ?? "";
+unset($_SESSION["booking_error"]);
+
+function old($key, $fallback = "")
+{
+    global $old;
+    return htmlspecialchars((string) ($old[$key] ?? $fallback), ENT_QUOTES, "UTF-8");
+}
+
+function picked($key, $value)
+{
+    global $old;
+    return (string) ($old[$key] ?? "") === (string) $value ? "selected" : "";
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,19 +33,19 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DentEase | Contact & Info</title>
 
-<link rel="icon" href="denteaselogo.png">
+<link rel="icon" href="assets/denteaselogo.png">
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles-v2.css">
+<link rel="stylesheet" href="css/styles-v2.css">
 </head>
 <body>
 
 <nav class="de-navbar navbar navbar-expand-lg">
   <div class="container-narrow d-flex align-items-center justify-content-between">
     <a class="navbar-brand" href="index.php">
-      <img src="denteaselogo.png" alt="DentEase logo">
+      <img src="assets/denteaselogo.png" alt="DentEase logo">
       DentEase
     </a>
     <button class="navbar-toggler d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#deNav">
@@ -70,24 +87,30 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
         <h2>Book your appointment now</h2>
       </div>
 
+      <?php if ($isLoggedIn): ?>
+
+      <?php if ($error): ?>
+        <div class="alert alert-danger"><?php echo htmlspecialchars($error); ?></div>
+      <?php endif; ?>
+
       <form id="patientForm" method="POST" action="process-v2.php">
         <h4 style="font-size:1.1rem;">Personal Details</h4>
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label">Full Name</label>
-            <input type="text" name="txtFullName" class="form-control required" placeholder="Enter full name">
+            <input type="text" name="txtFullName" class="form-control required" placeholder="Enter full name" value="<?php echo old('txtFullName'); ?>" required>
           </div>
           <div class="col-md-3">
             <label class="form-label">Date of Birth</label>
-            <input type="date" name="txtDOB" class="form-control required">
+            <input type="date" name="txtDOB" class="form-control required" value="<?php echo old('txtDOB'); ?>" required>
           </div>
           <div class="col-md-3">
             <label class="form-label">Gender</label>
-            <select name="ddlGender" class="form-select required">
+            <select name="ddlGender" class="form-select required" required>
               <option value="">Select</option>
-              <option>Male</option>
-              <option>Female</option>
-              <option>Other</option>
+              <option <?php echo picked('ddlGender', 'Male'); ?>>Male</option>
+              <option <?php echo picked('ddlGender', 'Female'); ?>>Female</option>
+              <option <?php echo picked('ddlGender', 'Other'); ?>>Other</option>
             </select>
           </div>
         </div>
@@ -95,63 +118,68 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label">Phone Number</label>
-            <input type="tel" name="txtPhone" class="form-control required" placeholder="Enter phone number">
+            <input type="tel" name="txtPhone" class="form-control required" placeholder="Enter phone number" value="<?php echo old('txtPhone'); ?>" required>
           </div>
           <div class="col-md-6">
             <label class="form-label">Email Address</label>
             <input type="email" name="txtEmail" class="form-control required" placeholder="Enter email"
-              value="<?php echo $isLoggedIn ? htmlspecialchars($_SESSION['user_email']) : ''; ?>">
+              value="<?php echo old('txtEmail', $_SESSION['user_email'] ?? ''); ?>" required>
           </div>
         </div>
 
         <div class="mb-3">
           <label class="form-label">Address</label>
-          <textarea name="taAddress" class="form-control required" rows="2" placeholder="Enter address"></textarea>
+          <textarea name="taAddress" class="form-control required" rows="2" placeholder="Enter address" required><?php echo old('taAddress'); ?></textarea>
         </div>
 
         <h4 style="font-size:1.1rem;">Appointment Details</h4>
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label">Preferred Date & Time</label>
-            <input type="datetime-local" name="txtPreferredDateTime" class="form-control required">
+            <input type="datetime-local" name="txtPreferredDateTime" class="form-control required" value="<?php echo old('txtPreferredDateTime'); ?>" required>
           </div>
           <div class="col-md-6">
             <label class="form-label">Reason for Visit</label>
-            <select name="ddlReason" class="form-select required">
+            <select name="ddlReason" class="form-select required" required>
               <option value="">Select</option>
-              <option>Consultation</option>
-              <option>Cleaning</option>
-              <option>Toothache</option>
-              <option>Follow-up</option>
+              <option <?php echo picked('ddlReason', 'Consultation'); ?>>Consultation</option>
+              <option <?php echo picked('ddlReason', 'Cleaning'); ?>>Cleaning</option>
+              <option <?php echo picked('ddlReason', 'Toothache'); ?>>Toothache</option>
+              <option <?php echo picked('ddlReason', 'Follow-up'); ?>>Follow-up</option>
             </select>
           </div>
         </div>
 
         <div class="mb-3">
           <label class="form-label">Dentist or Staff Requested</label>
-          <input type="text" name="txtDentist" class="form-control" placeholder="Enter name (optional)">
+          <select name="txtDentist" class="form-select">
+            <option value="">No preference</option>
+            <?php while ($d = $dentists->fetch_assoc()): ?>
+              <option value="<?php echo (int) $d['id']; ?>" <?php echo picked('txtDentist', $d['id']); ?>><?php echo htmlspecialchars($d['name']); ?></option>
+            <?php endwhile; ?>
+          </select>
         </div>
 
         <h4 style="font-size:1.1rem;">Medical & Dental History</h4>
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label">Current Medical Conditions</label>
-            <textarea name="taMedicalConditions" class="form-control" rows="2" placeholder="e.g., diabetes, hypertension"></textarea>
+            <textarea name="taMedicalConditions" class="form-control" rows="2" placeholder="e.g., diabetes, hypertension"><?php echo old('taMedicalConditions'); ?></textarea>
           </div>
           <div class="col-md-6">
             <label class="form-label">Allergies</label>
-            <textarea name="taAllergies" class="form-control" rows="2" placeholder="e.g., medications, anesthesia"></textarea>
+            <textarea name="taAllergies" class="form-control" rows="2" placeholder="e.g., medications, anesthesia"><?php echo old('taAllergies'); ?></textarea>
           </div>
         </div>
 
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label">Current Medications</label>
-            <textarea name="taMedications" class="form-control" rows="2" placeholder="List medications"></textarea>
+            <textarea name="taMedications" class="form-control" rows="2" placeholder="List medications"><?php echo old('taMedications'); ?></textarea>
           </div>
           <div class="col-md-6">
             <label class="form-label">Past Dental Treatments or Surgeries</label>
-            <textarea name="taPastTreatments" class="form-control" rows="2" placeholder="Describe past treatments"></textarea>
+            <textarea name="taPastTreatments" class="form-control" rows="2" placeholder="Describe past treatments"><?php echo old('taPastTreatments'); ?></textarea>
           </div>
         </div>
 
@@ -159,6 +187,10 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
           <button type="submit" name="btnSubmit" class="btn-navy">Submit Information</button>
         </div>
       </form>
+
+      <?php else: ?>
+        <p>Please <a href="signin-login-v2.php">log in or sign up</a> to book an appointment.</p>
+      <?php endif; ?>
     </div>
 
     <div class="panel">
@@ -177,11 +209,11 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
           </ul>
         </div>
         <div>
-          <h4 style="font-size:1.05rem;">Developer Contact</h4>
+          <h4 style="font-size:1.05rem;">Contact</h4>
           <ul class="info-list">
-            <li><span class="ico">🎓</span> Rodriguez, Athea Irish G.</li>
-            <li><span class="ico">📧</span> <a href="mailto:denteaseclinicAi@gmail.com">denteaseclinicAi@gmail.com</a></li>
-            <li><span class="ico">🏫</span> BSIT Student, PUP – Biñan Campus</li>
+            <li><span class="ico">🎓</span> DentEase Admin</li>
+            <li><span class="ico">📧</span> <a href="mailto:denteaseclinic@gmail.com">admin@dentease.com</a></li>
+            <li><span class="ico">🏫</span> Biñan, Laguna</li>
           </ul>
         </div>
       </div>
@@ -194,7 +226,7 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
   <div class="container-narrow">
     <div class="de-footer-grid">
       <div>
-        <div class="brand"><img src="denteaselogo.png" alt="DentEase logo">DentEase</div>
+        <div class="brand"><img src="assets/denteaselogo.png" alt="DentEase logo">DentEase</div>
         <p>A real-time dentist availability, appointment booking, and info reader — all in one place.</p>
       </div>
       <div>
@@ -217,21 +249,22 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
       <div>
         <h5>Contact</h5>
         <ul>
-          <li><a href="mailto:denteaseclinicAi@gmail.com">denteaseclinicAi@gmail.com</a></li>
+          <li><a href="mailto:denteaseclinic@gmail.com">denteaseclinic@gmail.com</a></li>
           <li>0991-278-2217</li>
           <li>Barangay Soro-Soro, Biñan City, Laguna</li>
         </ul>
       </div>
     </div>
     <div class="de-footer-bottom">
-      <span>© 2026 DentEase. Webdev project by Rodriguez, Athea — PUP Biñan.</span>
-      <span>Made by BSIT student · Polytechnic University of the Philippines</span>
+      <span>© 2026 DentEase. Final Project Database Administration & Web Development, Group 6 &mdash; PUP Bi&ntilde;an.</span>
+      <span>Made by BSIT students · Polytechnic University of the Philippines</span>
     </div>
   </div>
 </footer>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="script-v2.js"></script>
+<script src="js/script-v2.js"></script>
+<?php include __DIR__ . "/../includes/notify-v2.php"; ?>
 </body>
 </html>

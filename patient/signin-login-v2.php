@@ -1,14 +1,22 @@
 <?php
 session_name("dentease_v2");
 session_start();
-require_once "db-v2.php";
+
+if (isset($_SESSION["user_id"])) {
+    header("Location: " . (($_SESSION["role"] ?? "") === "admin" ? "../admin/dashboard.php" : "index.php"));
+    exit;
+}
+
+require_once __DIR__ . "/../includes/db-v2.php";
 
 $loginError  = "";
 $signupError = "";
 $activeTab   = "login";
 
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
+        
     if (isset($_POST["btnLogin"])) {
         $activeTab = "login";
         $email    = trim($_POST["loginEmail"] ?? "");
@@ -17,24 +25,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($email === "" || $password === "") {
             $loginError = "Please enter email and password.";
         } else {
-            $stmt = $conn->prepare("SELECT user_id, full_name, password FROM users WHERE email = ?");
-            
+            $stmt = $conn->prepare(
+                "SELECT user_id, full_name, password, role, status
+                FROM users WHERE email = ?"
+            );
+
             if ($stmt === false) {
                 $loginError = "Database error: " . $conn->error;
             } else {
                 $stmt->bind_param("s", $email);
                 $stmt->execute();
-                $passwordHash = "";
-                $stmt->bind_result($id, $fullName, $passwordHash);
+                $stmt->bind_result($id, $fullName, $passwordHash, $role, $status);
 
-                if ($stmt->fetch() && password_verify((string) $password, (string) $passwordHash)) {
-                    $stmt->close();
-                    $_SESSION["user_id"]    = $id;
-                    $_SESSION["user_name"]  = $fullName;
-                    $_SESSION["user_email"] = $email;
-                    $conn->close();
-                    header("Location: index.php");
-                    exit;
+                if ($stmt->fetch() && password_verify((string)$password, (string)$passwordHash)) {
+
+                    if ($status === "disabled") {
+                        $stmt->close();
+                        $loginError = "This account is disabled.";
+                    } else {
+                        $stmt->close();
+
+                        session_regenerate_id(true);
+
+                        $_SESSION["user_id"]    = $id;
+                        $_SESSION["user_name"]  = $fullName;
+                        $_SESSION["user_email"] = $email;
+                        $_SESSION["role"]       = $role;
+
+                        $conn->close();
+
+                        header("Location: " . ($role === "admin"
+                            ? "../admin/dashboard.php"
+                            : "index.php"));
+                        exit;
+                    }
+
                 } else {
                     $stmt->close();
                     $loginError = "Invalid email or password.";
@@ -78,6 +103,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             $_SESSION["user_id"]    = $stmt->insert_id;
                             $_SESSION["user_name"]  = $name;
                             $_SESSION["user_email"] = $email;
+                            $_SESSION["role"]       = "patient";
                             $stmt->close();
                             $conn->close();
                             header("Location: index.php");
@@ -102,12 +128,12 @@ $conn->close();
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DentEase | Log In or Sign Up</title>
 
-<link rel="icon" href="denteaselogo.png">
+<link rel="icon" href="assets/denteaselogo.png">
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles-v2.css">
+<link rel="stylesheet" href="css/styles-v2.css">
 </head>
 <body>
 
@@ -116,7 +142,7 @@ $conn->close();
     <div class="auth-card">
 
       <div class="text-center mb-4">
-        <img src="denteaselogo.png" alt="DentEase logo" style="height:76px; margin:0 auto 10px;">
+        <img src="assets/denteaselogo.png" alt="DentEase logo" style="height:76px; margin:0 auto 10px;">
         <h2 style="font-size:1.4rem;">Welcome to DentEase</h2>
         <p style="font-size:.92rem; margin:0;">Log in to manage your appointments, or create a new account.</p>
       </div>
@@ -156,7 +182,7 @@ $conn->close();
         <form id="signupForm" method="POST" action="signin-login-v2.php">
           <div class="mb-3">
             <label class="form-label">Full name</label>
-            <input type="text" name="signupName" id="signupName" class="form-control" placeholder="Athea Rodriguez" required
+            <input type="text" name="signupName" id="signupName" class="form-control" placeholder="Full Name" required
               value="<?php echo isset($_POST['signupName']) ? htmlspecialchars($_POST['signupName']) : ''; ?>">
           </div>
           <div class="mb-3">
@@ -180,8 +206,8 @@ $conn->close();
 <footer class="de-footer" style="margin-top:0; text-align:right;">
   <div class="container-narrow">
     <div class="de-footer-bottom" style="border-top:none; margin-top:0; padding-top:0; text-align:right;">
-    <span>© 2026 DentEase. Webdev project by Rodriguez, Athea — PUP Biñan.</span>
-      <span>Made by BSIT student· Polytechnic University of the Philippines</span>
+    <span>© 2026 DentEase. Final Project Database Administration & Web Development, Group 6 &mdash; PUP Bi&ntilde;an.</span>
+      <span>Made by BSIT students · Polytechnic University of the Philippines</span>
     </div>
   </div>
 </footer>
@@ -189,6 +215,6 @@ $conn->close();
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="script-v2.js"></script>
+<script src="js/script-v2.js"></script>
 </body>
 </html>

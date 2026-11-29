@@ -37,6 +37,7 @@ $nav = [
         ['settings', 'Settings', 'settings.php', 'settings'],
     ]],
 ];
+$groupIcons = ['Clinic operations' => 'activity', 'Clinic setup' => 'layers'];
 $flash = flash_get();
 ?>
 <!DOCTYPE html>
@@ -48,7 +49,7 @@ $flash = flash_get();
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="<?= e(BASE_URL) ?>/patient/assets/denteaselogo.png">
+  <link rel="icon" href="assets/logo.png">
   <link rel="stylesheet" href="assets/admin.css">
 </head>
 <body>
@@ -56,21 +57,43 @@ $flash = flash_get();
 
   <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
     <a class="brand" href="dashboard.php">
-      <img class="brand-logo" src="<?= e(BASE_URL) ?>/patient/assets/denteaselogo.png" alt="" onerror="this.style.display='none'">
+      <img class="brand-logo" src="assets/logo.png" alt="">
       <span class="brand-name"><?= e($clinicName) ?></span>
       <span class="brand-tag">Admin</span>
     </a>
 
     <nav class="nav">
       <?php foreach ($nav as [$group, $items]): ?>
-        <?php if ($group): ?><p class="nav-group"><?= e($group) ?></p><?php endif; ?>
-        <?php foreach ($items as [$key, $label, $href, $ico]): ?>
-          <a href="<?= e($href) ?>" class="nav-link<?= $active === $key ? ' is-active' : '' ?>"
-             <?= $active === $key ? 'aria-current="page"' : '' ?>>
-            <?= icon($ico) ?><span><?= e($label) ?></span>
-            <?php if (!empty($badges[$key])): ?><span class="count"><?= (int)$badges[$key] ?></span><?php endif; ?>
-          </a>
-        <?php endforeach; ?>
+        <?php if ($group === null || count($items) === 1): ?>
+          <?php foreach ($items as [$key, $label, $href, $ico]): ?>
+            <a href="<?= e($href) ?>" class="nav-link<?= $active === $key ? ' is-active' : '' ?>"
+               <?= $active === $key ? 'aria-current="page"' : '' ?>>
+              <?= icon($ico) ?><span><?= e($label) ?></span>
+              <?php if (!empty($badges[$key])): ?><span class="count"><?= (int)$badges[$key] ?></span><?php endif; ?>
+            </a>
+          <?php endforeach; ?>
+        <?php else:
+          $keys = array_column($items, 0);
+          $isOpen = in_array($active, $keys, true);
+          $sum = 0;
+          foreach ($keys as $k) { $sum += (int)($badges[$k] ?? 0); }
+        ?>
+          <details class="nav-drop" data-group="<?= e($group) ?>"<?= $isOpen ? ' open' : '' ?>>
+            <summary class="nav-link nav-sum">
+              <?= icon($groupIcons[$group] ?? 'layers') ?><span><?= e($group) ?></span>
+              <span class="sum-right"><?php if ($sum): ?><span class="count"><?= $sum ?></span><?php endif; ?><?= icon('chevron') ?></span>
+            </summary>
+            <div class="nav-sub">
+              <?php foreach ($items as [$key, $label, $href, $ico]): ?>
+                <a href="<?= e($href) ?>" class="nav-link<?= $active === $key ? ' is-active' : '' ?>"
+                   <?= $active === $key ? 'aria-current="page"' : '' ?>>
+                  <span><?= e($label) ?></span>
+                  <?php if (!empty($badges[$key])): ?><span class="count"><?= (int)$badges[$key] ?></span><?php endif; ?>
+                </a>
+              <?php endforeach; ?>
+            </div>
+          </details>
+        <?php endif; ?>
       <?php endforeach; ?>
     </nav>
 
