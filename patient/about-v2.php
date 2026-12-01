@@ -1,6 +1,7 @@
 <?php
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/visits.php";
 
 header("Cache-Control: no-store, no-cache, must-revalidate");
 $isLoggedIn = isset($_SESSION["user_id"]);
@@ -38,6 +39,7 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
         <li class="nav-item"><a class="nav-link" href="services-v2.php">Services</a></li>
         <li class="nav-item"><a class="nav-link" href="about-v2.php">About</a></li>
         <li class="nav-item"><a class="nav-link" href="contact-info-v2.php">Contact & Info</a></li>
+        <?php if ($isLoggedIn): ?><li class="nav-item"><a class="nav-link" href="my-appointments-v2.php">My Appointments</a></li><?php endif; ?>
       </ul>
     </div>
     <div class="auth-area" id="authArea">
@@ -113,48 +115,11 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
   </div>
 </main>
 
-<footer class="de-footer">
-  <div class="container-narrow">
-    <div class="de-footer-grid">
-      <div>
-        <div class="brand"><img src= alt="DentEase logo">DentEase</div>
-        <p>A real-time dentist availability, appointment booking, and info reader — all in one place.</p>
-      </div>
-      <div>
-        <h5>Navigate</h5>
-        <ul>
-          <li><a href="index.php">Home</a></li>
-          <li><a href="services-v2.php">Services</a></li>
-          <li><a href="about-v2.php">About Us</a></li>
-          <li><a href="contact-info-v2.php">Contact & Info</a></li>
-        </ul>
-      </div>
-      <div>
-        <h5>Clinic Hours</h5>
-        <ul>
-          <li>Mon – Fri: 9:00 AM – 6:00 PM</li>
-          <li>Saturday: 9:00 AM – 2:00 PM</li>
-          <li>Sunday: Closed</li>
-        </ul>
-      </div>
-      <div>
-        <h5>Contact</h5>
-        <ul>
-          <li><a href="mailto:denteaseclinic@gmail.com">denteaseclinic@gmail.com</a></li>
-          <li>0991-278-2217</li>
-          <li>Barangay Soro-Soro, Biñan City, Laguna</li>
-        </ul>
-      </div>
-    </div>
-    <div class="de-footer-bottom">
-       <span>© 2026 DentEase. Final Project Database Administration & Web Development,  &mdash; PUP Bi&ntilde;an.</span>
-      <span>Made by BSIT students · Polytechnic University of the Philippines</span>
-    </div>
-  </div>
-</footer>
+<?php include __DIR__ . "/../includes/footer-v2.php"; ?>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/script-v2.js"></script>
+<?php include __DIR__ . "/../includes/notify-v2.php"; ?>
 </body>
 </html>

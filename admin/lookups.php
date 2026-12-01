@@ -26,7 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash_set('success', ucfirst($label) . ' added.');
             } else {
                 if ($tab === 'hmo') {
+                    $oldLogo = null;
+                    if ($logo) {                               // a new logo replaces the old one
+                        $q = $pdo->prepare('SELECT logo FROM hmos WHERE id = ?');
+                        $q->execute([$id]);
+                        $oldLogo = $q->fetchColumn() ?: null;
+                    }
                     $pdo->prepare('UPDATE hmos SET name = ?' . ($logo ? ', logo = ?' : '') . ' WHERE id = ?')->execute($logo ? [$name, $logo, $id] : [$name, $id]);
+                    delete_upload($oldLogo);
                 } else {
                     $pdo->prepare('UPDATE specializations SET name = ? WHERE id = ?')->execute([$name, $id]);
                 }
@@ -41,11 +48,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ((int)$n->fetchColumn() > 0) {
                 flash_set('error', 'Cannot delete: a dentist still uses this ' . $label . '.');
             } else {
+                $oldLogo = null;
+                if ($tab === 'hmo') {
+                    $q = $pdo->prepare('SELECT logo FROM hmos WHERE id = ?');
+                    $q->execute([$id]);
+                    $oldLogo = $q->fetchColumn() ?: null;
+                }
                 $pdo->prepare("DELETE FROM $table WHERE id = ?")->execute([$id]);
+                delete_upload($oldLogo);
                 flash_set('success', ucfirst($label) . ' deleted.');
             }
         }
     } catch (PDOException $e) {
+        delete_upload(isset($logo) ? $logo : null);            // a logo uploaded for a save that failed
         flash_set('error', $e->getCode() === '23000' ? 'That ' . $label . ' already exists.' : 'Could not save. Try again.');
     }
     redirect($back);

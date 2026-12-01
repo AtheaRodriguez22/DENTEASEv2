@@ -1,0 +1,22 @@
+# Secrets: copy the *.example.php files, rename them, and fill in your own values
+/includes/config.php
+/includes/db-v2.php
+
+# One-time or test scripts: delete them from the project, never publish them
+/database/create-admin.php
+/database/dev-login.php
+/patient/testconn-v2.php
+
+# Database backups and uploaded files (the .gitkeep files keep the empty folders)
+/dentease_db.sql
+/uploads/dentists/*
+/uploads/hmos/*
+!/uploads/dentists/.gitkeep
+!/uploads/hmos/.gitkeep
+
+# Editor and system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

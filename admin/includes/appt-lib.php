@@ -1,77 +1,43 @@
 <?php
-// admin/includes/appt-lib.php - availability and status helpers shared by the appointment pages.
-
-const BLOCKING_STATUSES = "'pending','confirmed','completed'";
+// admin/includes/appt-lib.php - status and approval helpers for the appointment pages.
+// The slot logic (day_info, free_slots, valid_date) now lives in includes/availability.php,
+// so the patient side and the admin side always agree on what is free.
+require_once __DIR__ . '/../../includes/availability.php';
 
 /**
- * One dentist, one date. Returns:
- *   ['state' => 'off' | 'blocked' | 'open', 'reason' => ..., 'slots' => [ ['time','state','appt'], ... ]]
- * Slot state is 'free' or 'booked'. A slot is taken by any pending, confirmed, or completed appointment.
+ * Why a PENDING appointment cannot be approved right now, or null when it is safe to approve.
+ * Checks the dentist's schedule, blocked dates, the slot grid, and slots already confirmed for someone else.
  */
-function day_info(int $dentistId, string $date, ?int $ignoreId = null): array
+function approval_problem(array $a): ?string
 {
-    $pdo = db();
-    $dow = (int)date('N', strtotime($date));            // 1 = Monday ... 7 = Sunday
+    if (!$a['dentist_id']) {
+        return 'It has no dentist, so availability cannot be checked. Reject it and ask the patient to book again.';
+    }
+    $dentist = (int)$a['dentist_id'];
+    $date    = $a['appt_date'];
+    $time    = substr($a['appt_time'], 0, 5);
 
-    $st = $pdo->prepare('SELECT start_time, end_time, slot_minutes FROM schedules WHERE dentist_id = ? AND day_of_week = ?');
-    $st->execute([$dentistId, $dow]);
-    $sch = $st->fetch();
-    if (!$sch) {
-        return ['state' => 'off', 'slots' => []];
+    $info = day_info($dentist, $date);
+    if ($info['state'] === 'off') {
+        return 'The dentist does not work on ' . fmt_date($date) . '.';
+    }
+    if ($info['state'] === 'blocked') {
+        return 'The dentist is blocked on ' . fmt_date($date) . ' (' . $info['reason'] . ').';
+    }
+    $grid = array_column($info['slots'], 'time');
+    if (!in_array($time, $grid, true)) {
+        return fmt_time($time) . ' is not one of the dentist\'s slot times.';
     }
 
-    $st = $pdo->prepare('SELECT reason FROM blocked_dates WHERE dentist_id = ? AND blocked_date = ?');
-    $st->execute([$dentistId, $date]);
-    $block = $st->fetch();
-    if ($block) {
-        return ['state' => 'blocked', 'reason' => $block['reason'], 'slots' => []];
+    $st = db()->prepare("SELECT appointment_id FROM appointments
+                         WHERE dentist_id = ? AND appt_date = ? AND appt_time = ?
+                           AND status IN ('confirmed','completed') AND appointment_id <> ? LIMIT 1");
+    $st->execute([$dentist, $date, $a['appt_time'], $a['appointment_id']]);
+    $other = $st->fetchColumn();
+    if ($other) {
+        return 'Appointment #' . (int)$other . ' is already confirmed for that dentist and time.';
     }
-
-    $sql = "SELECT a.appointment_id, a.full_name, a.status, TIME_FORMAT(a.appt_time, '%H:%i') AS t, s.name AS service
-            FROM appointments a LEFT JOIN services s ON s.id = a.service_id
-            WHERE a.dentist_id = ? AND a.appt_date = ? AND a.status IN (" . BLOCKING_STATUSES . ')';
-    $args = [$dentistId, $date];
-    if ($ignoreId) {
-        $sql .= ' AND a.appointment_id <> ?';
-        $args[] = $ignoreId;
-    }
-    $st = $pdo->prepare($sql);
-    $st->execute($args);
-    $booked = [];
-    foreach ($st->fetchAll() as $r) {
-        $booked[$r['t']] = $r;
-    }
-
-    $slots = [];
-    $t    = strtotime($date . ' ' . $sch['start_time']);
-    $end  = strtotime($date . ' ' . $sch['end_time']);
-    $step = max(10, (int)$sch['slot_minutes']) * 60;
-    for (; $t + $step <= $end; $t += $step) {
-        $hm = date('H:i', $t);
-        $slots[] = [
-            'time'  => $hm,
-            'state' => isset($booked[$hm]) ? 'booked' : 'free',
-            'appt'  => isset($booked[$hm]) ? $booked[$hm] : null,
-        ];
-    }
-    return ['state' => 'open', 'slots' => $slots];
-}
-
-/** Only the free times, e.g. ['09:00', '09:30']. */
-function free_slots(int $dentistId, string $date, ?int $ignoreId = null): array
-{
-    $out = [];
-    foreach (day_info($dentistId, $date, $ignoreId)['slots'] as $s) {
-        if ($s['state'] === 'free') {
-            $out[] = $s['time'];
-        }
-    }
-    return $out;
-}
-
-function valid_date(string $d): bool
-{
-    return (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d) !== false;
+    return null;
 }
 
 /** Changes a status and writes the history row. Returns false when the appointment does not exist. */

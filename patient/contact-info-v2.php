@@ -1,13 +1,30 @@
 <?php
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/visits.php";
 
 header("Cache-Control: no-store, no-cache, must-revalidate");
 $isLoggedIn = isset($_SESSION["user_id"]);
 $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"] ?? "")[0] : "";
 
 require_once __DIR__ . "/../includes/db-v2.php";
-$dentists = $conn->query("SELECT id, name FROM dentists WHERE is_active = 1 ORDER BY name");
+require_once __DIR__ . "/../includes/config.php";
+require_once __DIR__ . "/../includes/helpers.php";
+require_once __DIR__ . "/../includes/site-settings-v2.php";
+
+// Services and dentists come from the admin side. Each dentist lists the service ids they offer.
+$services = $conn->query("SELECT id, name FROM services WHERE is_active = 1 ORDER BY category, name")->fetch_all(MYSQLI_ASSOC);
+$dentistRows = $conn->query(
+    "SELECT d.id, d.name, GROUP_CONCAT(ds.service_id) AS svc
+     FROM dentists d LEFT JOIN dentist_services ds ON ds.dentist_id = d.id
+     WHERE d.is_active = 1 GROUP BY d.id, d.name ORDER BY d.name"
+)->fetch_all(MYSQLI_ASSOC);
+
+$site          = site_settings();
+$presetService = (int) ($_GET["service"] ?? 0);        // "Book this service" on the Services page
+$msgFlash      = flash_get();                          // result of the message form below
+$msgOld        = $_SESSION["msg_old"] ?? [];
+unset($_SESSION["msg_old"]);
 
 // What the patient typed last time, if the booking was sent back
 $old   = $_SESSION["booking_data"] ?? [];
@@ -57,6 +74,7 @@ function picked($key, $value)
         <li class="nav-item"><a class="nav-link" href="services-v2.php">Services</a></li>
         <li class="nav-item"><a class="nav-link" href="about-v2.php">About</a></li>
         <li class="nav-item"><a class="nav-link" href="contact-info-v2.php">Contact & Info</a></li>
+        <?php if ($isLoggedIn): ?><li class="nav-item"><a class="nav-link" href="my-appointments-v2.php">My Appointments</a></li><?php endif; ?>
       </ul>
     </div>
     <div class="auth-area" id="authArea">
@@ -94,6 +112,7 @@ function picked($key, $value)
       <?php endif; ?>
 
       <form id="patientForm" method="POST" action="process-v2.php">
+        <?php echo csrf_field(); ?>
         <h4 style="font-size:1.1rem;">Personal Details</h4>
         <div class="row g-3 mb-3">
           <div class="col-md-6">
@@ -135,29 +154,39 @@ function picked($key, $value)
         <h4 style="font-size:1.1rem;">Appointment Details</h4>
         <div class="row g-3 mb-3">
           <div class="col-md-6">
-            <label class="form-label">Preferred Date & Time</label>
-            <input type="datetime-local" name="txtPreferredDateTime" class="form-control required" value="<?php echo old('txtPreferredDateTime'); ?>" required>
+            <label class="form-label" for="ddlService">Service</label>
+            <select name="ddlService" id="ddlService" class="form-select required" required>
+              <option value="">Select a service</option>
+              <?php foreach ($services as $s): ?>
+                <option value="<?php echo (int) $s['id']; ?>" <?php echo picked('ddlService', $s['id']) ?: ((!isset($old['ddlService']) && $presetService === (int) $s['id']) ? 'selected' : ''); ?>><?php echo htmlspecialchars($s['name']); ?></option>
+              <?php endforeach; ?>
+            </select>
           </div>
           <div class="col-md-6">
-            <label class="form-label">Reason for Visit</label>
-            <select name="ddlReason" class="form-select required" required>
-              <option value="">Select</option>
-              <option <?php echo picked('ddlReason', 'Consultation'); ?>>Consultation</option>
-              <option <?php echo picked('ddlReason', 'Cleaning'); ?>>Cleaning</option>
-              <option <?php echo picked('ddlReason', 'Toothache'); ?>>Toothache</option>
-              <option <?php echo picked('ddlReason', 'Follow-up'); ?>>Follow-up</option>
+            <label class="form-label" for="txtDentist">Dentist</label>
+            <select name="txtDentist" id="txtDentist" class="form-select required" required>
+              <option value="">Select a service first</option>
+              <?php foreach ($dentistRows as $d): ?>
+                <option value="<?php echo (int) $d['id']; ?>" data-services="<?php echo htmlspecialchars((string) $d['svc']); ?>" <?php echo picked('txtDentist', $d['id']); ?>><?php echo htmlspecialchars($d['name']); ?></option>
+              <?php endforeach; ?>
             </select>
           </div>
         </div>
 
-        <div class="mb-3">
-          <label class="form-label">Dentist or Staff Requested</label>
-          <select name="txtDentist" class="form-select">
-            <option value="">No preference</option>
-            <?php while ($d = $dentists->fetch_assoc()): ?>
-              <option value="<?php echo (int) $d['id']; ?>" <?php echo picked('txtDentist', $d['id']); ?>><?php echo htmlspecialchars($d['name']); ?></option>
-            <?php endwhile; ?>
-          </select>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label" for="txtApptDate">Preferred Date</label>
+            <input type="date" name="txtApptDate" id="txtApptDate" class="form-control required"
+                   min="<?php echo date('Y-m-d'); ?>" max="<?php echo date('Y-m-d', strtotime('+60 days')); ?>"
+                   value="<?php echo old('txtApptDate'); ?>" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="ddlApptTime">Available Time</label>
+            <select name="ddlApptTime" id="ddlApptTime" class="form-select required" data-selected="<?php echo old('ddlApptTime'); ?>" required>
+              <option value="">Choose a service, dentist, and date first</option>
+            </select>
+            <div class="form-text" id="slotHint"></div>
+          </div>
         </div>
 
         <h4 style="font-size:1.1rem;">Medical & Dental History</h4>
@@ -193,6 +222,46 @@ function picked($key, $value)
       <?php endif; ?>
     </div>
 
+    <div class="panel" id="message">
+      <div class="section-head" style="margin-bottom:1.2rem;">
+        <span class="kicker">Questions?</span>
+        <h2>Send the clinic a message</h2>
+      </div>
+
+      <?php if ($msgFlash): ?>
+        <div class="alert alert-<?php echo $msgFlash["type"] === "success" ? "success" : "danger"; ?>" role="status"><?php echo htmlspecialchars($msgFlash["msg"]); ?></div>
+      <?php endif; ?>
+
+      <form method="POST" action="process-message-v2.php">
+        <?php echo csrf_field(); ?>
+        <div class="hp-field" aria-hidden="true">
+          <label>Leave this empty <input type="text" name="txtWebsite" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label" for="txtMsgName">Your Name</label>
+            <input type="text" id="txtMsgName" name="txtMsgName" class="form-control" maxlength="100" required
+              value="<?php echo htmlspecialchars((string) ($msgOld["txtMsgName"] ?? ($isLoggedIn ? $_SESSION["user_name"] : ""))); ?>">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="txtMsgEmail">Email Address</label>
+            <input type="email" id="txtMsgEmail" name="txtMsgEmail" class="form-control" maxlength="120" required
+              value="<?php echo htmlspecialchars((string) ($msgOld["txtMsgEmail"] ?? ($isLoggedIn ? ($_SESSION["user_email"] ?? "") : ""))); ?>">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="txtMsgSubject">Subject (optional)</label>
+          <input type="text" id="txtMsgSubject" name="txtMsgSubject" class="form-control" maxlength="150"
+            value="<?php echo htmlspecialchars((string) ($msgOld["txtMsgSubject"] ?? "")); ?>">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="taMsg">Message</label>
+          <textarea id="taMsg" name="taMsg" class="form-control" rows="4" minlength="10" maxlength="2000" required placeholder="Ask about HMOs, hours, or a treatment"><?php echo htmlspecialchars((string) ($msgOld["taMsg"] ?? "")); ?></textarea>
+        </div>
+        <button type="submit" class="btn-navy">Send message</button>
+      </form>
+    </div>
+
     <div class="panel">
       <div class="section-head" style="margin-bottom:1.2rem;">
         <span class="kicker">Reach us directly</span>
@@ -203,8 +272,8 @@ function picked($key, $value)
           <h4 style="font-size:1.05rem;">Clinic Contact</h4>
           <ul class="info-list">
             <li><span class="ico">🦷</span> General Dentistry | Orthodontics</li>
-            <li><span class="ico">📞</span> 0991-278-2217</li>
-            <li><span class="ico">📍</span> Barangay Soro-Soro, Biñan City, Laguna</li>
+            <li><span class="ico">📞</span> <?php echo htmlspecialchars($site["phone"]); ?></li>
+            <li><span class="ico">📍</span> <?php echo htmlspecialchars($site["address"]); ?></li>
             <li><span class="ico">🕒</span> 3 mins walk from Biñan–Carmona Arc</li>
           </ul>
         </div>
@@ -212,7 +281,7 @@ function picked($key, $value)
           <h4 style="font-size:1.05rem;">Contact</h4>
           <ul class="info-list">
             <li><span class="ico">🎓</span> DentEase Admin</li>
-            <li><span class="ico">📧</span> <a href="mailto:denteaseclinic@gmail.com">admin@dentease.com</a></li>
+            <li><span class="ico">📧</span> <a href="mailto:<?php echo htmlspecialchars($site["email"]); ?>"><?php echo htmlspecialchars($site["email"]); ?></a></li>
             <li><span class="ico">🏫</span> Biñan, Laguna</li>
           </ul>
         </div>
@@ -222,45 +291,7 @@ function picked($key, $value)
   </div>
 </main>
 
-<footer class="de-footer">
-  <div class="container-narrow">
-    <div class="de-footer-grid">
-      <div>
-        <div class="brand"><img src="assets/denteaselogo.png" alt="DentEase logo">DentEase</div>
-        <p>A real-time dentist availability, appointment booking, and info reader — all in one place.</p>
-      </div>
-      <div>
-        <h5>Navigate</h5>
-        <ul>
-          <li><a href="index.php">Home</a></li>
-          <li><a href="services-v2.php">Services</a></li>
-          <li><a href="about-v2.php">About Us</a></li>
-          <li><a href="contact-info-v2.php">Contact & Info</a></li>
-        </ul>
-      </div>
-      <div>
-        <h5>Clinic Hours</h5>
-        <ul>
-          <li>Mon – Fri: 9:00 AM – 6:00 PM</li>
-          <li>Saturday: 9:00 AM – 2:00 PM</li>
-          <li>Sunday: Closed</li>
-        </ul>
-      </div>
-      <div>
-        <h5>Contact</h5>
-        <ul>
-          <li><a href="mailto:denteaseclinic@gmail.com">denteaseclinic@gmail.com</a></li>
-          <li>0991-278-2217</li>
-          <li>Barangay Soro-Soro, Biñan City, Laguna</li>
-        </ul>
-      </div>
-    </div>
-    <div class="de-footer-bottom">
-      <span>© 2026 DentEase. Final Project Database Administration & Web Development, Group 6 &mdash; PUP Bi&ntilde;an.</span>
-      <span>Made by BSIT students · Polytechnic University of the Philippines</span>
-    </div>
-  </div>
-</footer>
+<?php include __DIR__ . "/../includes/footer-v2.php"; ?>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>

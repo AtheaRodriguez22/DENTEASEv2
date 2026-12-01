@@ -1,9 +1,13 @@
--- DentEase database upgrade for the Admin side.
--- Run in phpMyAdmin: select the dentease_db database, open the SQL tab, paste and run.
+-- DentEase database (MySQL / MariaDB). Run the whole file in phpMyAdmin: SQL tab, paste, Go.
+-- It creates the database, every table, demo data, a demo admin, and a demo patient.
+-- This file matches the live database, including patient_seen_status, the clinic settings,
+-- and the extra services, so no other update file is needed.
 --
--- WARNING: this DROPS and recreates every table EXCEPT `users` (your accounts are kept).
--- The old test rows in `appointments` are deleted. Do not run it on a database with real data.
+-- WARNING: it DROPS and recreates every table EXCEPT `users` (existing accounts are kept).
+-- Do not run it on a database that holds data you want to keep.
 -- Needs MariaDB or MySQL 5.7+ (XAMPP and InfinityFree both work).
+CREATE DATABASE IF NOT EXISTS dentease_db CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE dentease_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS appointment_logs, appointments, blocked_dates, schedules,
@@ -25,6 +29,20 @@ ALTER TABLE users
   ADD COLUMN IF NOT EXISTS role   ENUM('patient','admin') NOT NULL DEFAULT 'patient',
   ADD COLUMN IF NOT EXISTS status ENUM('active','disabled') NOT NULL DEFAULT 'active',
   ADD COLUMN IF NOT EXISTS phone  VARCHAR(30) NULL;
+
+-- ---------------------------------------------------------------- demo accounts (fake, safe to show)
+-- Admin   : admin@dentease.com / Admin@12345
+-- Patient : demo@dentease.com  / dentease123
+-- To change the admin's name, edit the two 'Samantha Jurrien Calimoso' values below.
+INSERT INTO users (full_name, email, password, role)
+SELECT 'Samantha Jurrien Calimoso', 'admin@dentease.com', '$2y$10$l8TTioRZmgJDqFM9DYenYOYwxmRBjUSdCKuK8a8IaleCLh/Wm2bdS', 'admin' FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'admin@dentease.com');
+UPDATE users SET full_name = 'Samantha Jurrien Calimoso', role = 'admin', status = 'active'
+WHERE email = 'admin@dentease.com';
+
+INSERT INTO users (full_name, email, password, role)
+SELECT 'Demo Patient', 'demo@dentease.com', '$2y$10$cB/E5YY8CVKCMtFVMVfFi.o5fxVsIpXoOweg/vURHhfOovjGzxF1W', 'patient' FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'demo@dentease.com');
 
 -- ---------------------------------------------------------------- lookups
 CREATE TABLE specializations (
@@ -119,6 +137,7 @@ CREATE TABLE appointments (
   admin_notes        TEXT NULL,
   reject_reason      VARCHAR(255) NULL,
   created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  patient_seen_status VARCHAR(20) NULL,       -- what the patient was last told: confirmed, rejected, or moved
   INDEX idx_slot (dentist_id, appt_date, appt_time),
   INDEX idx_user (user_id),
   FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE SET NULL,
@@ -169,6 +188,20 @@ INSERT INTO services (category, name, description, price, duration_min) VALUES
  ('Surgery',      'Tooth extraction',  'Removal of severely decayed teeth.',                 1500, 60),
  ('Surgery',      'Periodontal treatment', 'Scaling and root planing.',                      2500, 60);
 
+-- More services, matching the original Services page (dummy prices)
+INSERT INTO services (category, name, description, price, duration_min) VALUES
+ ('Restorative',  'Crowns',               'Caps placed over damaged teeth.',               8000, 60),
+ ('Restorative',  'Dentures',             'Removable replacements for missing teeth.',    12000, 60),
+ ('Restorative',  'Dental implants',      'Permanent titanium-post tooth replacements.',  45000, 90),
+ ('Restorative',  'Root canal treatment', 'Removes infected pulp to save the tooth.',      5000, 60),
+ ('Cosmetic',     'Teeth whitening',      'In-clinic bleaching for a brighter smile.',     5000, 60),
+ ('Cosmetic',     'Veneers',              'Thin shells placed over the front of teeth.',   9000, 60),
+ ('Cosmetic',     'Dental bonding',       'Resin used to repair chips or gaps.',           2500, 45),
+ ('Orthodontics', 'Braces',               'Correct misaligned teeth and bite issues.',    35000, 45),
+ ('Orthodontics', 'Clear aligners',       'A discreet alternative to braces.',            80000, 45),
+ ('Orthodontics', 'Retainers',            'Keep teeth aligned after treatment.',           3500, 30),
+ ('Surgery',      'Odontectomy',          'Surgical removal of impacted wisdom teeth.',    4500, 90);
+
 INSERT INTO dentists (name, specialization_id, bio) VALUES
  ('Dr. Reyes',  1, 'General dentist focused on preventive care.'),
  ('Dr. Santos', 2, 'Oral surgeon for extractions and gum treatment.'),
@@ -177,6 +210,13 @@ INSERT INTO dentists (name, specialization_id, bio) VALUES
 INSERT INTO dentist_hmos (dentist_id, hmo_id) VALUES (1,1),(1,2),(2,1),(2,3),(3,2),(3,3);
 INSERT INTO dentist_services (dentist_id, service_id) VALUES
  (1,1),(1,2),(1,3),(1,4),(2,5),(2,6),(2,2),(3,2),(3,3),(3,1);
+
+-- Who offers what (the booking form only lists dentists who offer the chosen service)
+INSERT IGNORE INTO dentist_services (dentist_id, service_id)
+SELECT d.id, s.id FROM dentists d JOIN services s
+WHERE (d.name = 'Dr. Reyes'  AND s.category IN ('Preventive', 'Restorative', 'Cosmetic'))
+   OR (d.name = 'Dr. Santos' AND s.category = 'Surgery')
+   OR (d.name = 'Dr. Cruz'   AND s.category IN ('Orthodontics', 'Preventive'));
 
 -- Working hours: Reyes Mon-Sat, Santos Mon/Wed/Fri/Sat, Cruz Tue/Thu/Sat (09:00-17:00, 30-minute slots)
 INSERT INTO schedules (dentist_id, day_of_week, start_time, end_time, slot_minutes) VALUES
@@ -191,10 +231,10 @@ INSERT INTO contact_messages (name, email, subject, message, is_read) VALUES
 
 INSERT INTO settings (skey, svalue) VALUES
  ('clinic_name', 'DentEase'),
- ('address',     'Barangay Soro-Soro, Binan City, Laguna'),
+ ('address',     'Barangay Soro-Soro, Biñan City, Laguna'),
  ('phone',       '0991-278-2217'),
  ('email',       'denteaseclinic@gmail.com'),
- ('hours',       'Mon-Fri 9:00 AM-6:00 PM, Sat 9:00 AM-2:00 PM, Sunday closed');
+ ('hours',       'Mon – Fri: 9:00 AM – 6:00 PM, Saturday: 9:00 AM – 2:00 PM, Sunday: Closed');
 
 -- Demo appointments with Dr. Reyes, dated around the next Monday (all on working days).
 SET @mon = DATE_ADD(CURDATE(), INTERVAL (7 - WEEKDAY(CURDATE())) DAY);

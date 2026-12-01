@@ -72,7 +72,7 @@ require_once __DIR__ . '/includes/admin-header.php';
       <div class="field"><label for="phone">Phone</label><input id="phone" type="text" name="phone" maxlength="30" value="<?= e(get_setting('phone')) ?>"></div>
       <div class="field"><label for="email">Email</label><input id="email" type="email" name="email" maxlength="120" value="<?= e(get_setting('email')) ?>"></div>
       <div class="field wide"><label for="address">Address</label><input id="address" type="text" name="address" maxlength="200" value="<?= e(get_setting('address')) ?>"></div>
-      <div class="field wide"><label for="hours">Opening hours</label><input id="hours" type="text" name="hours" maxlength="200" value="<?= e(get_setting('hours')) ?>"></div>
+      <div class="field wide"><label for="hours">Opening hours</label><input id="hours" type="text" name="hours" maxlength="200" value="<?= e(get_setting('hours')) ?>"><span class="hint">Separate each line with a comma. Example: Mon – Fri: 9:00 AM – 6:00 PM, Saturday: 9:00 AM – 2:00 PM, Sunday: Closed</span></div>
     </div>
     <div class="form-actions"><button class="btn" type="submit">Save clinic details</button></div>
   </form>

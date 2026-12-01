@@ -17,7 +17,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ((int)$n->fetchColumn() > 0) {
             flash_set('error', 'Cannot delete: this dentist has appointment records. Deactivate instead.');
         } else {
+            $p = $pdo->prepare('SELECT photo FROM dentists WHERE id = ?');
+            $p->execute([$id]);
+            $oldPhoto = $p->fetchColumn();
             $pdo->prepare('DELETE FROM dentists WHERE id = ?')->execute([$id]);
+            delete_upload($oldPhoto ?: null);                  // the photo file goes with the dentist
             flash_set('success', 'Dentist deleted.');
         }
 
@@ -36,6 +40,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $hmos = array_map('intval', $_POST['hmos'] ?? []);
         $svcs = array_map('intval', $_POST['services'] ?? []);
+
+        $oldPhoto = null;
+        if ($id && $photo) {                                   // a new photo replaces the old one
+            $p = $pdo->prepare('SELECT photo FROM dentists WHERE id = ?');
+            $p->execute([$id]);
+            $oldPhoto = $p->fetchColumn() ?: null;
+        }
 
         $pdo->beginTransaction();
         try {
@@ -59,9 +70,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $s = $pdo->prepare('INSERT INTO dentist_services (dentist_id, service_id) SELECT ?, id FROM services WHERE id = ?');
             foreach ($svcs as $x) { $s->execute([$id, $x]); }
             $pdo->commit();
+            delete_upload($oldPhoto);
             flash_set('success', 'Dentist saved.');
         } catch (Throwable $e) {
             $pdo->rollBack();
+            delete_upload($photo);                             // do not keep a photo for a save that failed
             flash_set('error', 'Could not save the dentist. Try again.');
             redirect($back);
         }

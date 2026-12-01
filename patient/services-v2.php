@@ -1,10 +1,52 @@
 <?php
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/visits.php";
 
 header("Cache-Control: no-store, no-cache, must-revalidate");
 $isLoggedIn = isset($_SESSION["user_id"]);
 $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
+require_once __DIR__ . "/../includes/pdo.php";
+
+// Services and HMOs are managed by the admin (Clinic setup > Services, Lookups > HMOs)
+$services = [];
+$hmos     = [];
+try {
+    $pdoSvc   = db();
+    $services = $pdoSvc->query("SELECT id, category, name, description, price, duration_min FROM services WHERE is_active = 1 ORDER BY category, name")->fetchAll();
+    $hmos     = $pdoSvc->query("SELECT name, logo FROM hmos ORDER BY name")->fetchAll();
+} catch (Throwable $e) {
+    // the page shows its "no services yet" message
+}
+
+$byCategory = [];
+foreach ($services as $svc) {
+    $byCategory[$svc["category"]][] = $svc;
+}
+$preferred = ["Preventive", "Restorative", "Cosmetic", "Orthodontics", "Surgery"];
+$ordered   = [];
+foreach ($preferred as $p) {
+    if (isset($byCategory[$p])) { $ordered[$p] = $byCategory[$p]; unset($byCategory[$p]); }
+}
+ksort($byCategory);
+$ordered = $ordered + $byCategory;
+
+$intro = [
+    "Preventive"   => ["Preventive & general care", "Keeping small problems from becoming big ones"],
+    "Restorative"  => ["Restorative treatments", "Repairing and replacing damaged teeth"],
+    "Cosmetic"     => ["Cosmetic dentistry", "For a brighter, more confident smile"],
+    "Orthodontics" => ["Orthodontics", "Straighter teeth and a better bite"],
+    "Surgery"      => ["Oral surgery", "For more advanced procedures"],
+];
+$u = "?auto=format&fit=crop&w=700&q=80";
+$photos = [
+    "Preventive"   => ["photo-1606811856475-5e6fcdc6e509", "photo-1606811971618-4486d14f3f99", "photo-1588776814546-1ffcf47267a5"],
+    "Restorative"  => ["photo-1598256989800-fe5f95da9787", "photo-1593022356769-11f762e25ed9", "photo-1667133295315-820bb6481730"],
+    "Cosmetic"     => ["photo-1677026010083-78ec7f1b84ed", "photo-1489278353717-f64c6ee8a4d2"],
+    "Orthodontics" => ["photo-1564420228450-d9a5bc8d6565"],
+    "Surgery"      => ["photo-1588776814546-daab30f310ce", "photo-1600170311833-c2cf5280ce49"],
+];
+$fallbackPhotos = ["photo-1629909613654-28e377c37b09"];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -37,6 +79,7 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
         <li class="nav-item"><a class="nav-link" href="services-v2.php">Services</a></li>
         <li class="nav-item"><a class="nav-link" href="about-v2.php">About</a></li>
         <li class="nav-item"><a class="nav-link" href="contact-info-v2.php">Contact & Info</a></li>
+        <?php if ($isLoggedIn): ?><li class="nav-item"><a class="nav-link" href="my-appointments-v2.php">My Appointments</a></li><?php endif; ?>
       </ul>
     </div>
     <div class="auth-area" id="authArea">
@@ -61,194 +104,69 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
 <main class="de-main">
   <div class="container-narrow">
 
-    <div class="section-head">
-      <span class="kicker">Preventive & general care</span>
-      <h2>Keeping small problems from becoming big ones</h2>
-    </div>
-    <div class="card-grid">
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1606811856475-5e6fcdc6e509?auto=format&fit=crop&w=700&q=80" alt="Dental cleaning tools"></div>
-        <div class="body">
-          <span class="category-tag">Preventive</span>
-          <h4>Oral Prophylaxis</h4>
-          <p style="font-size:.94rem;">Professional teeth cleaning to remove plaque and tartar — recommended every 6 months.</p>
-        </div>
+    <?php if (!$ordered): ?>
+      <div class="panel text-center">
+        <p style="margin:0;">Our service list is being updated. Please check back soon.</p>
       </div>
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=700&q=80" alt="Dentist performing a routine check-up"></div>
-        <div class="body">
-          <span class="category-tag">Preventive</span>
-          <h4>Routine Check-ups</h4>
-          <p style="font-size:.94rem;">Regular exams that catch cavities, gum disease, and other issues early.</p>
-        </div>
-      </div>
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=700&q=80" alt="Dentist reviewing a dental x-ray"></div>
-        <div class="body">
-          <span class="category-tag">Preventive</span>
-          <h4>Dental X-Rays</h4>
-          <p style="font-size:.94rem;">Imaging that reveals hidden problems, like impacted teeth or bone loss.</p>
-        </div>
-      </div>
-    </div>
+    <?php endif; ?>
 
-    <div class="section-head" style="margin-top:3.2rem;">
-      <span class="kicker">Restorative treatments</span>
-      <h2>Repairing and replacing damaged teeth</h2>
-    </div>
-    <div class="card-grid">
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=700&q=80" alt="Dental chair set up for a filling procedure"></div>
-        <div class="body">
-          <span class="category-tag">Restorative</span>
-          <h4>Fillings & Crowns</h4>
-          <ul>
-            <li><b>Fillings</b> — repair cavities with composite resin or amalgam</li>
-            <li><b>Crowns</b> — caps placed over damaged teeth</li>
-          </ul>
-        </div>
+    <?php $first = true; foreach ($ordered as $category => $items): ?>
+      <?php $head = $intro[$category] ?? [$category, "Our " . strtolower($category) . " services"]; ?>
+      <div class="section-head"<?php echo $first ? "" : ' style="margin-top:3.2rem;"'; ?>>
+        <span class="kicker"><?php echo htmlspecialchars($head[0]); ?></span>
+        <h2><?php echo htmlspecialchars($head[1]); ?></h2>
       </div>
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1593022356769-11f762e25ed9?auto=format&fit=crop&w=700&q=80" alt="Dental implant model"></div>
-        <div class="body">
-          <span class="category-tag">Restorative</span>
-          <h4>Implants & Dentures</h4>
-          <ul>
-            <li><b>Dentures</b> — removable prosthetics for missing teeth</li>
-            <li><b>Implants</b> — permanent titanium-post replacements</li>
-          </ul>
-        </div>
+      <div class="card-grid">
+        <?php foreach ($items as $n => $svc): ?>
+          <?php
+            $set   = $photos[$category] ?? $fallbackPhotos;
+            $photo = "https://images.unsplash.com/" . $set[$n % count($set)] . $u;
+            $price = (float) $svc["price"];
+          ?>
+          <div class="feature-card">
+            <div class="thumb"><img src="<?php echo htmlspecialchars($photo); ?>" alt="<?php echo htmlspecialchars($svc["name"]); ?>" loading="lazy"></div>
+            <div class="body">
+              <span class="category-tag"><?php echo htmlspecialchars($category); ?></span>
+              <h4><?php echo htmlspecialchars($svc["name"]); ?></h4>
+              <?php if (!empty($svc["description"])): ?>
+                <p style="font-size:.94rem;"><?php echo htmlspecialchars($svc["description"]); ?></p>
+              <?php endif; ?>
+              <div class="svc-meta">
+                <span class="svc-price"><?php echo $price > 0 ? "₱" . number_format($price, floor($price) == $price ? 0 : 2) : "Price on request"; ?></span>
+                <span><?php echo (int) $svc["duration_min"]; ?> min</span>
+              </div>
+              <a class="svc-book" href="contact-info-v2.php?service=<?php echo (int) $svc["id"]; ?>">Book this service</a>
+            </div>
+          </div>
+        <?php endforeach; ?>
       </div>
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1667133295315-820bb6481730?auto=format&fit=crop&w=700&q=80" alt="Root canal treatment in progress"></div>
-        <div class="body">
-          <span class="category-tag">Restorative</span>
-          <h4>Root Canal Treatment</h4>
-          <p style="font-size:.94rem;">Removes infected pulp from inside a tooth to save it from extraction.</p>
-        </div>
-      </div>
-    </div>
+      <?php $first = false; ?>
+    <?php endforeach; ?>
 
-    <div class="section-head" style="margin-top:3.2rem;">
-      <span class="kicker">Cosmetic dentistry</span>
-      <h2>For a brighter, more confident smile</h2>
-    </div>
-    <div class="card-grid">
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1677026010083-78ec7f1b84ed?auto=format&fit=crop&w=700&q=80" alt="Close-up of whitened teeth"></div>
-        <div class="body">
-          <span class="category-tag">Cosmetic</span>
-          <h4>Teeth Whitening</h4>
-          <p style="font-size:.94rem;">In-clinic bleaching treatment for a noticeably brighter smile.</p>
-        </div>
-      </div>
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1489278353717-f64c6ee8a4d2?auto=format&fit=crop&w=700&q=80" alt="Patient with a natural, confident smile"></div>
-        <div class="body">
-          <span class="category-tag">Cosmetic</span>
-          <h4>Veneers & Bonding</h4>
-          <ul>
-            <li><b>Veneers</b> — thin shells placed over teeth</li>
-            <li><b>Bonding</b> — resin used to repair chips or gaps</li>
-          </ul>
-        </div>
-      </div>
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1564420228450-d9a5bc8d6565?auto=format&fit=crop&w=700&q=80" alt="Clear dental aligners"></div>
-        <div class="body">
-          <span class="category-tag">Orthodontics</span>
-          <h4>Braces & Clear Aligners</h4>
-          <ul>
-            <li><b>Braces</b> — correct misaligned teeth and bite issues</li>
-            <li><b>Clear aligners</b> — a discreet alternative to braces</li>
-            <li><b>Retainers</b> — maintain alignment after treatment</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <div class="section-head" style="margin-top:3.2rem;">
-      <span class="kicker">Oral surgery</span>
-      <h2>For more advanced procedures</h2>
-    </div>
-    <div class="card-grid">
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1588776814546-daab30f310ce?auto=format&fit=crop&w=700&q=80" alt="Two clinicians performing an oral surgery procedure"></div>
-        <div class="body">
-          <span class="category-tag">Surgery</span>
-          <h4>Tooth Extraction & Odontectomy</h4>
-          <ul>
-            <li><b>Extraction</b> — removal of severely decayed teeth</li>
-            <li><b>Odontectomy</b> — surgical removal of impacted wisdom teeth</li>
-          </ul>
-        </div>
-      </div>
-      <div class="feature-card">
-        <div class="thumb"><img src="https://images.unsplash.com/photo-1600170311833-c2cf5280ce49?auto=format&fit=crop&w=700&q=80" alt="Clinician reviewing gum health on a scan"></div>
-        <div class="body">
-          <span class="category-tag">Surgery</span>
-          <h4>Periodontal Treatment</h4>
-          <p style="font-size:.94rem;">Scaling, root planing, and gum disease care to protect the tissue supporting your teeth.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- HMO strip -->
+    <?php if ($hmos): ?>
     <div class="hmo-strip">
       <h5>ACCREDITED HMOs</h5>
       <div class="hmo-logos">
-        <img src="assets/DENTEASE__1_-hmoremovebg.png" alt="Accredited HMO partner 1">
-        <img src="assets/DENTEASE__2_-hmoremovebg.png" alt="Accredited HMO partner 2">
-        <img src="assets/DENTEASE__3_-hmoremovebg.png" alt="Accredited HMO partner 3">
+        <?php foreach ($hmos as $h): ?>
+          <?php if (!empty($h["logo"])): ?>
+            <img src="../uploads/<?php echo htmlspecialchars($h["logo"]); ?>" alt="<?php echo htmlspecialchars($h["name"]); ?>">
+          <?php else: ?>
+            <span class="hmo-chip"><?php echo htmlspecialchars($h["name"]); ?></span>
+          <?php endif; ?>
+        <?php endforeach; ?>
       </div>
     </div>
+    <?php endif; ?>
 
   </div>
 </main>
 
-<footer class="de-footer">
-  <div class="container-narrow">
-    <div class="de-footer-grid">
-      <div>
-        <div class="brand"><img src="assets/denteaselogo.png" alt="DentEase logo">DentEase</div>
-        <p>A real-time dentist availability, appointment booking, and info reader — all in one place.</p>
-      </div>
-      <div>
-        <h5>Navigate</h5>
-        <ul>
-          <li><a href="index.php">Home</a></li>
-          <li><a href="services-v2.php">Services</a></li>
-          <li><a href="about-v2.php">About Us</a></li>
-          <li><a href="contact-info-v2.php">Contact & Info</a></li>
-        </ul>
-      </div>
-      <div>
-        <h5>Clinic Hours</h5>
-        <ul>
-          <li>Mon – Fri: 9:00 AM – 6:00 PM</li>
-          <li>Saturday: 9:00 AM – 2:00 PM</li>
-          <li>Sunday: Closed</li>
-        </ul>
-      </div>
-      <div>
-        <h5>Contact</h5>
-        <ul>
-          <li><a href="mailto:denteaseclinic@gmail.com">denteaseclinic@gmail.com</a></li>
-          <li>0991-278-2217</li>
-          <li>Barangay Soro-Soro, Biñan City, Laguna</li>
-        </ul>
-      </div>
-    </div>
-    <div class="de-footer-bottom">
-       <span>© 2026 DentEase. Final Project Database Administration & Web Development, Group 6 &mdash; PUP Bi&ntilde;an.</span>
-      <span>Made by BSIT students · Polytechnic University of the Philippines</span>
-    </div>
-  </div>
-</footer>
+<?php include __DIR__ . "/../includes/footer-v2.php"; ?>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/script-v2.js"></script>
+<?php include __DIR__ . "/../includes/notify-v2.php"; ?>
 </body>
 </html>
 

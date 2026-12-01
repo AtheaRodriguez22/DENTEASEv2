@@ -1,10 +1,30 @@
 <?php
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/visits.php";
 
 header("Cache-Control: no-store, no-cache, must-revalidate");
 $isLoggedIn = isset($_SESSION["user_id"]);
 $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"] ?? "")[0] : "";
+require_once __DIR__ . "/../includes/pdo.php";
+
+// Numbers on the home page come from what the admin manages
+$statCategories = 6; $statHmos = 3; $statDays = 6; $statDayNames = "Mon–Sat";
+try {
+    $pdoHome        = db();
+    $statCategories = (int) $pdoHome->query("SELECT COUNT(DISTINCT category) FROM services WHERE is_active = 1")->fetchColumn();
+    $statHmos       = (int) $pdoHome->query("SELECT COUNT(*) FROM hmos")->fetchColumn();
+    $dayRows        = $pdoHome->query("SELECT DISTINCT sc.day_of_week FROM schedules sc JOIN dentists d ON d.id = sc.dentist_id WHERE d.is_active = 1 ORDER BY sc.day_of_week")->fetchAll(PDO::FETCH_COLUMN);
+    $statDays       = count($dayRows);
+    $short          = [1 => "Mon", 2 => "Tue", 3 => "Wed", 4 => "Thu", 5 => "Fri", 6 => "Sat", 7 => "Sun"];
+    if ($statDays > 1 && (int) end($dayRows) - (int) reset($dayRows) === $statDays - 1) {
+        $statDayNames = $short[(int) reset($dayRows)] . "–" . $short[(int) end($dayRows)];     // a clean range, such as Mon–Sat
+    } else {
+        $statDayNames = implode(", ", array_map(function ($d) use ($short) { return $short[(int) $d]; }, $dayRows));
+    }
+} catch (Throwable $e) {
+    // keep the fallback numbers above
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -37,6 +57,7 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"] ?? "")[0] : "
         <li class="nav-item"><a class="nav-link" href="services-v2.php">Services</a></li>
         <li class="nav-item"><a class="nav-link" href="about-v2.php">About</a></li>
         <li class="nav-item"><a class="nav-link" href="contact-info-v2.php">Contact & Info</a></li>
+        <?php if ($isLoggedIn): ?><li class="nav-item"><a class="nav-link" href="my-appointments-v2.php">My Appointments</a></li><?php endif; ?>
       </ul>
     </div>
    <div class="auth-area" id="authArea">
@@ -97,16 +118,16 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"] ?? "")[0] : "
     <!-- Quick stats -->
     <div class="quick-stats">
       <div class="stat-card">
-        <div class="num">6</div>
+        <div class="num"><?php echo $statCategories; ?></div>
         <div class="label">Service categories, from cleanings to oral surgery</div>
       </div>
       <div class="stat-card">
-        <div class="num">3</div>
+        <div class="num"><?php echo $statHmos; ?></div>
         <div class="label">Accredited HMOs accepted at partner clinics</div>
       </div>
       <div class="stat-card">
-        <div class="num">6 days</div>
-        <div class="label">A week of clinic hours, Mon–Sat coverage</div>
+        <div class="num"><?php echo $statDays; ?> day<?php echo $statDays === 1 ? "" : "s"; ?></div>
+        <div class="label">A week of clinic hours, <?php echo htmlspecialchars($statDayNames); ?> coverage</div>
       </div>
     </div>
 
@@ -141,49 +162,12 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"] ?? "")[0] : "
   </div>
 </main>
 
-<footer class="de-footer">
-  <div class="container-narrow">
-    <div class="de-footer-grid">
-      <div>
-        <div class="brand"><img src="assets/denteaselogo.png" alt="DentEase logo">DentEase</div>
-        <p>A real-time dentist availability, appointment booking, and info reader — all in one place.</p>
-      </div>
-      <div>
-        <h5>Navigate</h5>
-        <ul>
-          <li><a href="index.php">Home</a></li>
-          <li><a href="services-v2.php">Services</a></li>
-          <li><a href="about-v2.php">About Us</a></li>
-          <li><a href="contact-info-v2.php">Contact & Info</a></li>
-        </ul>
-      </div>
-      <div>
-        <h5>Clinic Hours</h5>
-        <ul>
-          <li>Mon – Fri: 9:00 AM – 6:00 PM</li>
-          <li>Saturday: 9:00 AM – 2:00 PM</li>
-          <li>Sunday: Closed</li>
-        </ul>
-      </div>
-      <div>
-        <h5>Contact</h5>
-        <ul>
-          <li><a href="mailto:denteaseclinic@gmail.com">denteaseclinic@gmail.com</a></li>
-          <li>0991-278-2217</li>
-          <li>Barangay Soro-Soro, Biñan City, Laguna</li>
-        </ul>
-      </div>
-    </div>
-    <div class="de-footer-bottom">
-         <span>© 2026 DentEase. Final Project Database Administration & Web Development, Group 6 &mdash; PUP Bi&ntilde;an.</span>
-      <span>Made by BSIT students · Polytechnic University of the Philippines</span>
-    </div>
-  </div>
-</footer>
+<?php include __DIR__ . "/../includes/footer-v2.php"; ?>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/script-v2.js"></script>
+<?php include __DIR__ . "/../includes/notify-v2.php"; ?>
 </body>
 </html>
 

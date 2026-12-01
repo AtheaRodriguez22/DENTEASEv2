@@ -1,10 +1,12 @@
 <?php
 session_name("dentease_v2");
 session_start();
-session_unset();
+$_SESSION = [];
+if (ini_get("session.use_cookies")) {
+    setcookie(session_name(), "", time() - 3600, "/");     // remove the session cookie too
+}
 session_destroy();
-header("Location: index.php");
-exit;
+header("Cache-Control: no-store, no-cache, must-revalidate");
 ?>
 <!DOCTYPE html>
 <html lang="en">

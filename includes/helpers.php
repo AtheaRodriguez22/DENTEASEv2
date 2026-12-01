@@ -128,3 +128,15 @@ function upload_image(string $field, string $subdir, ?string &$error = null): ?s
     if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) { $error = 'Could not save the image.'; return null; }
     return $subdir . '/' . $name;
 }
+
+// Removes an image this site uploaded. Only paths made by upload_image() are accepted, so nothing else can be deleted.
+function delete_upload(?string $rel): void
+{
+    if (!$rel || !preg_match('#^(dentists|hmos)/[a-f0-9]{16}\.(jpg|png|webp)$#', $rel)) {
+        return;
+    }
+    $file = __DIR__ . '/../uploads/' . $rel;
+    if (is_file($file)) {
+        @unlink($file);
+    }
+}
