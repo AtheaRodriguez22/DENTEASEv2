@@ -1,15 +1,11 @@
--- DentEase database (MariaDB 10.x / XAMPP). Run the whole file in phpMyAdmin: SQL tab, paste, Go.
+-- DentEase database (MySQL / MariaDB). Run the whole file in phpMyAdmin: SQL tab, paste, Go.
 -- It creates the database, every table, demo data, a demo admin, and a demo patient.
--- This is the only SQL file you need; it already includes patient_seen_status, the clinic settings,
--- and the extra services.
+-- This file matches the live database, including patient_seen_status, the clinic settings,
+-- and the extra services, so no other update file is needed.
 --
 -- WARNING: it DROPS and recreates every table EXCEPT `users` (existing accounts are kept).
 -- Do not run it on a database that holds data you want to keep.
---
--- Shared hosting (for example InfinityFree): you usually cannot create databases from SQL.
--- Create the database in the control panel, select it in phpMyAdmin, then delete the
--- CREATE DATABASE and USE lines below before running the file.
-SET NAMES utf8mb4;
+-- Needs MariaDB or MySQL 5.7+ (XAMPP and InfinityFree both work).
 CREATE DATABASE IF NOT EXISTS dentease_db CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE dentease_db;
 
@@ -26,25 +22,15 @@ CREATE TABLE IF NOT EXISTS users (
   full_name  VARCHAR(100) NOT NULL,
   email      VARCHAR(120) NOT NULL UNIQUE,
   password   VARCHAR(255) NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  role       ENUM('patient','admin') NOT NULL DEFAULT 'patient',
-  status     ENUM('active','disabled') NOT NULL DEFAULT 'active',
-  phone      VARCHAR(30) NULL
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- If `users` came from an older version, add any missing columns (safe to run more than once).
-SET @q = (SELECT IF(COUNT(*) = 0, "ALTER TABLE users ADD COLUMN role ENUM('patient','admin') NOT NULL DEFAULT 'patient'", 'DO 0')
-          FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'role');
-PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
-SET @q = (SELECT IF(COUNT(*) = 0, "ALTER TABLE users ADD COLUMN status ENUM('active','disabled') NOT NULL DEFAULT 'active'", 'DO 0')
-          FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'status');
-PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
-SET @q = (SELECT IF(COUNT(*) = 0, "ALTER TABLE users ADD COLUMN phone VARCHAR(30) NULL", 'DO 0')
-          FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'phone');
-PREPARE st FROM @q; EXECUTE st; DEALLOCATE PREPARE st;
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS role   ENUM('patient','admin') NOT NULL DEFAULT 'patient',
+  ADD COLUMN IF NOT EXISTS status ENUM('active','disabled') NOT NULL DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS phone  VARCHAR(30) NULL;
 
--- ---------------------------------------------------------------- demo accounts (fake, for testing only)
--- Change both passwords (Admin > Settings) before the site goes online.
+-- ---------------------------------------------------------------- demo accounts (fake, safe to show)
 -- Admin   : admin@dentease.com / Admin@12345
 -- Patient : demo@dentease.com  / dentease123
 -- To change the admin's name, edit the two 'Samantha Jurrien Calimoso' values below.
@@ -67,7 +53,8 @@ CREATE TABLE specializations (
 CREATE TABLE hmos (
   id   INT AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(80) NOT NULL UNIQUE,
-  logo VARCHAR(150) NULL
+  logo VARCHAR(150) NULL,
+  description VARCHAR(300) NULL           -- short text shown when a patient clicks the HMO on the Services page
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------- dentists and services
@@ -192,7 +179,10 @@ CREATE TABLE settings (
 
 -- ================================================================ DEMO DATA (fake, safe to show)
 INSERT INTO specializations (name) VALUES ('General dentistry'), ('Oral surgery'), ('Orthodontics');
-INSERT INTO hmos (name) VALUES ('Maxicare'), ('iCare'), ('Etiqa');
+INSERT INTO hmos (name, description) VALUES
+ ('Maxicare', 'Accepted at DentEase partner clinics. Bring your HMO card and a valid ID to your visit, and confirm your plan''s covered procedures and limits with the clinic before booking.'),
+ ('iCare',    'Accepted at DentEase partner clinics. Bring your HMO card and a valid ID to your visit, and confirm your plan''s covered procedures and limits with the clinic before booking.'),
+ ('Etiqa',    'Accepted at DentEase partner clinics. Bring your HMO card and a valid ID to your visit, and confirm your plan''s covered procedures and limits with the clinic before booking.');
 
 INSERT INTO services (category, name, description, price, duration_min) VALUES
  ('Preventive',   'Oral prophylaxis',  'Professional cleaning to remove plaque and tartar.', 800,  30),
@@ -250,15 +240,15 @@ INSERT INTO settings (skey, svalue) VALUES
  ('email',       'denteaseclinic@gmail.com'),
  ('hours',       'Mon – Fri: 9:00 AM – 6:00 PM, Saturday: 9:00 AM – 2:00 PM, Sunday: Closed');
 
--- Demo appointments, dated around the next Monday (each on a day that dentist works, for a service they offer).
+-- Demo appointments with Dr. Reyes, dated around the next Monday (all on working days).
 SET @mon = DATE_ADD(CURDATE(), INTERVAL (7 - WEEKDAY(CURDATE())) DAY);
 INSERT INTO appointments (full_name, phone, email, service_id, dentist_id, appt_date, appt_time, reason, status) VALUES
  ('Demo Patient A', '0999 000 0001', 'a@example.com', 1, 1, DATE_ADD(@mon, INTERVAL 0 DAY), '10:00', 'Cleaning',  'pending'),
- ('Demo Patient B', '0999 000 0002', 'b@example.com', 5, 2, DATE_ADD(@mon, INTERVAL 2 DAY), '09:30', 'Toothache', 'pending'),
+ ('Demo Patient B', '0999 000 0002', 'b@example.com', 5, 1, DATE_ADD(@mon, INTERVAL 1 DAY), '09:30', 'Toothache', 'pending'),
  ('Demo Patient C', '0999 000 0003', 'c@example.com', 2, 1, DATE_ADD(@mon, INTERVAL 1 DAY), '14:00', 'Check-up',  'pending'),
  ('Demo Patient D', '0999 000 0004', 'd@example.com', 3, 1, DATE_ADD(@mon, INTERVAL 2 DAY), '11:00', 'X-ray',     'confirmed'),
  ('Demo Patient E', '0999 000 0005', 'e@example.com', 4, 1, DATE_SUB(@mon, INTERVAL 7 DAY), '10:30', 'Filling',   'completed'),
  ('Demo Patient F', '0999 000 0006', 'f@example.com', 1, 1, DATE_SUB(@mon, INTERVAL 6 DAY), '13:00', 'Cleaning',  'completed'),
  ('Demo Patient G', '0999 000 0007', 'g@example.com', 2, 1, DATE_SUB(@mon, INTERVAL 5 DAY), '15:30', 'Check-up',  'no_show'),
- ('Demo Patient H', '0999 000 0008', 'h@example.com', 5, 2, DATE_SUB(@mon, INTERVAL 14 DAY),'09:00', 'Extraction','rejected');
+ ('Demo Patient H', '0999 000 0008', 'h@example.com', 5, 1, DATE_SUB(@mon, INTERVAL 14 DAY),'09:00', 'Extraction','rejected');
 INSERT INTO site_visits (visit_date, visits) VALUES (CURDATE(), 1);
