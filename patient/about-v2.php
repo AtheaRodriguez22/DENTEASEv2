@@ -56,8 +56,8 @@ $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
 <header class="de-hero">
   <div class="container-narrow hero-sm">
     <span class="de-hero-eyebrow">About the project</span>
-    <h1>A capstone built to fix a real scheduling problem.</h1>
-    <p class="lead" style="max-width:60ch;">DentEase: A Real-Time Dentist Availability, Appointment, and HMO Access system — developed for the BSIT program at Polytechnic University of the Philippines, Biñan Campus.</p>
+    <h1>Book your next dentist appointment in seconds—no phone calls required.</h1>
+    <p class="lead" style="max-width:60ch;">DentEase is an all-in-one dental scheduling platform offering real-time dentist availability, seamless booking, and instant HMO access.</p>
   </div>
 </header>
 

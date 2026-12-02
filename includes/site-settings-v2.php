@@ -13,7 +13,7 @@ function site_settings()
     $s = [
         "phone"   => "0991-278-2217",
         "email"   => "denteaseclinic@gmail.com",
-        "address" => "Barangay Soro-Soro, Biñan City, Laguna",
+        "address" => "Biñan City, Laguna",
         "hours"   => "Mon – Fri: 9:00 AM – 6:00 PM, Saturday: 9:00 AM – 2:00 PM, Sunday: Closed",
     ];
     try {
