@@ -616,3 +616,17 @@ img{ max-width:100%; display:block; }
   background:var(--white); color:var(--navy-700); font-weight:600;
 }
 .hp-field{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }   /* bot trap, never seen by people */
+
+/* ---------- HMO logo viewer ---------- */
+.hmo-logo-btn{
+  display:inline-flex; align-items:center; justify-content:center;
+  background:none; border:0; padding:.5rem .8rem; border-radius:var(--radius-md);
+  cursor:zoom-in; transition:transform .15s ease, box-shadow .15s ease;
+}
+.hmo-logo-btn:hover{ transform:translateY(-2px); box-shadow:0 8px 20px rgba(11,30,51,.14); }
+.hmo-logo-btn:focus-visible{ outline:3px solid var(--navy-accent); outline-offset:3px; }
+.hmo-logo-btn img{ display:block; }
+.hmo-viewer-img{ max-width:100%; max-height:65vh; object-fit:contain; }
+@media (prefers-reduced-motion:reduce){ .hmo-logo-btn{ transition:none; } }
+.hmo-hint{ margin:-.6rem 0 1.2rem; color:var(--grey-700); font-size:.9rem; }
+.hmo-viewer-desc{ margin:1.1rem auto 0; max-width:48ch; color:var(--grey-700); line-height:1.6; }

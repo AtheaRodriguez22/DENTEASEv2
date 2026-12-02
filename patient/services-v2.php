@@ -14,9 +14,30 @@ $hmos     = [];
 try {
     $pdoSvc   = db();
     $services = $pdoSvc->query("SELECT id, category, name, description, price, duration_min FROM services WHERE is_active = 1 ORDER BY category, name")->fetchAll();
-    $hmos     = $pdoSvc->query("SELECT name, logo FROM hmos ORDER BY name")->fetchAll();
 } catch (Throwable $e) {
     // the page shows its "no services yet" message
+}
+
+// Every HMO the admin has added shows here. If the description column has not been added yet, the page still works.
+try {
+    $hmos = db()->query("SELECT name, logo, description FROM hmos ORDER BY name")->fetchAll();
+} catch (Throwable $e) {
+    try {
+        $hmos = db()->query("SELECT name, logo, NULL AS description FROM hmos ORDER BY name")->fetchAll();
+    } catch (Throwable $e2) {
+        $hmos = [];
+    }
+}
+
+// HMO pictures: a logo uploaded in Admin > Lookups > HMOs wins; otherwise the original photo in patient/assets
+$staticLogos = [
+    "maxicare" => "assets/DENTEASE__1_-hmoremovebg.png",
+    "icare"    => "assets/DENTEASE__2_-hmoremovebg.png",
+    "etiqa"    => "assets/DENTEASE__3_-hmoremovebg.png",
+];
+foreach ($hmos as $i => $h) {
+    $key = strtolower(trim($h["name"]));
+    $hmos[$i]["src"] = !empty($h["logo"]) ? "../uploads/" . $h["logo"] : ($staticLogos[$key] ?? "");
 }
 
 $byCategory = [];
@@ -146,13 +167,20 @@ $fallbackPhotos = ["photo-1629909613654-28e377c37b09"];
     <?php if ($hmos): ?>
     <div class="hmo-strip">
       <h5>ACCREDITED HMOs</h5>
+      <p class="hmo-hint">Select an HMO to see details.</p>
       <div class="hmo-logos">
         <?php foreach ($hmos as $h): ?>
-          <?php if (!empty($h["logo"])): ?>
-            <img src="../uploads/<?php echo htmlspecialchars($h["logo"]); ?>" alt="<?php echo htmlspecialchars($h["name"]); ?>">
-          <?php else: ?>
-            <span class="hmo-chip"><?php echo htmlspecialchars($h["name"]); ?></span>
-          <?php endif; ?>
+          <button type="button" class="hmo-logo-btn" data-bs-toggle="modal" data-bs-target="#hmoViewer"
+                  data-src="<?php echo htmlspecialchars($h["src"]); ?>"
+                  data-name="<?php echo htmlspecialchars($h["name"]); ?>"
+                  data-desc="<?php echo htmlspecialchars((string) ($h["description"] ?? "")); ?>"
+                  aria-label="About <?php echo htmlspecialchars($h["name"]); ?>">
+            <?php if ($h["src"] !== ""): ?>
+              <img src="<?php echo htmlspecialchars($h["src"]); ?>" alt="<?php echo htmlspecialchars($h["name"]); ?>">
+            <?php else: ?>
+              <span class="hmo-chip"><?php echo htmlspecialchars($h["name"]); ?></span>
+            <?php endif; ?>
+          </button>
         <?php endforeach; ?>
       </div>
     </div>
@@ -161,10 +189,58 @@ $fallbackPhotos = ["photo-1629909613654-28e377c37b09"];
   </div>
 </main>
 
+<?php if ($hmos): ?>
+<div class="modal fade" id="hmoViewer" tabindex="-1" aria-labelledby="hmoViewerTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="hmoViewerTitle">Accredited HMO</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center">
+        <img id="hmoViewerImg" class="hmo-viewer-img" src="" alt="" hidden>
+        <p id="hmoViewerDesc" class="hmo-viewer-desc"></p>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
 <?php include __DIR__ . "/../includes/footer-v2.php"; ?>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<?php if ($hmos): ?>
+<script>
+// Selecting an HMO opens its logo and a short description
+document.addEventListener("DOMContentLoaded", function () {
+  var viewer = document.getElementById("hmoViewer");
+  if (!viewer) { return; }
+  var img   = document.getElementById("hmoViewerImg");
+  var title = document.getElementById("hmoViewerTitle");
+  var desc  = document.getElementById("hmoViewerDesc");
+
+  viewer.addEventListener("show.bs.modal", function (event) {
+    var button = event.relatedTarget;
+    if (!button) { return; }
+    var name = button.getAttribute("data-name") || "Accredited HMO";
+    var src  = button.getAttribute("data-src");
+
+    title.textContent = name;
+    if (src) {
+      img.src = src;
+      img.alt = name + " logo";
+      img.hidden = false;
+    } else {
+      img.removeAttribute("src");
+      img.hidden = true;
+    }
+    desc.textContent = button.getAttribute("data-desc") || "Ask the clinic about coverage and requirements for this HMO.";
+  });
+  viewer.addEventListener("hidden.bs.modal", function () { img.removeAttribute("src"); });
+});
+</script>
+<?php endif; ?>
 <script src="js/script-v2.js"></script>
 <?php include __DIR__ . "/../includes/notify-v2.php"; ?>
 </body>
