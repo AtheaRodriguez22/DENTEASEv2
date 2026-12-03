@@ -50,7 +50,7 @@ $flash = flash_get();
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
   <link rel="icon" href="assets/logo.png">
-  <link rel="stylesheet" href="assets/admin.css">
+  <link rel="stylesheet" href="assets/admin.css?v=<?= filemtime(__DIR__ . "/../assets/admin.css") ?>">
 </head>
 <body>
 <div class="shell">

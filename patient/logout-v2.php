@@ -1,6 +1,8 @@
 <?php
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/remember.php";
+remember_forget();            // delete the "Remember me" token and cookie
 $_SESSION = [];
 if (ini_get("session.use_cookies")) {
     setcookie(session_name(), "", time() - 3600, "/");     // remove the session cookie too

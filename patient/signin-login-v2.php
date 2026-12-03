@@ -1,6 +1,8 @@
 <?php
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/remember.php";
+remember_autologin();          // "Remember me" cookie from an earlier visit
 
 if (isset($_SESSION["user_id"])) {
     header("Location: " . (($_SESSION["role"] ?? "") === "admin" ? "../admin/dashboard.php" : "index.php"));
@@ -12,6 +14,7 @@ require_once __DIR__ . "/../includes/db-v2.php";
 $loginError  = "";
 $signupError = "";
 $activeTab   = "login";
+$loginNotice = isset($_GET["reset"]) ? "Your password was changed. Please log in with the new one." : "";
 
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -51,6 +54,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         $_SESSION["user_name"]  = $fullName;
                         $_SESSION["user_email"] = $email;
                         $_SESSION["role"]       = $role;
+
+                        if (!empty($_POST["rememberMe"])) {
+                            remember_issue((int) $id);      // stay logged in on this browser for 30 days
+                        }
 
                         $conn->close();
 
@@ -154,6 +161,9 @@ $conn->close();
 
       <div class="auth-pane <?php echo $activeTab === 'login' ? 'active' : ''; ?>" id="pane-login">
         <div class="auth-alert" id="loginAlert">
+          <?php if ($loginNotice): ?>
+            <div class="alert alert-success py-2 mb-3"><?php echo htmlspecialchars($loginNotice); ?></div>
+          <?php endif; ?>
           <?php if ($loginError): ?>
             <div class="alert alert-danger py-2 mb-3"><?php echo htmlspecialchars($loginError); ?></div>
           <?php endif; ?>
@@ -167,6 +177,12 @@ $conn->close();
           <div class="mb-2">
             <label class="form-label">Password</label>
             <input type="password" name="loginPassword" id="loginPassword" class="form-control" placeholder="••••••••" required>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-2" style="font-size:.9rem;">
+            <label class="form-check-label d-flex align-items-center gap-2 m-0" for="rememberMe">
+              <input type="checkbox" class="form-check-input m-0" name="rememberMe" id="rememberMe" value="1"> Remember me
+            </label>
+            <a href="forgot-password-v2.php">Forgot password?</a>
           </div>
           <p class="field-hint mb-3">Demo account: demo@dentease.com / dentease123</p>
           <button type="submit" name="btnLogin" class="btn-navy w-100">Log In</button>
