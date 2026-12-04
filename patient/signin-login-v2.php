@@ -140,7 +140,8 @@ $conn->close();
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles-v2.css">
+<link rel="stylesheet" href="css/styles-v2.css?v=<?php echo @filemtime(__DIR__ . '/css/styles-v2.css'); ?>">
+<style>html,body{min-height:100%;} body{background:var(--navy-800);}</style>
 </head>
 <body>
 
