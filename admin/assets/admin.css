@@ -118,7 +118,7 @@ a { color: var(--accent); }
 [data-theme="dark"] .when-dark { display: inline-flex; }
 
 /* ---------- Content ---------- */
-.content { padding: 24px; display: flex; flex-direction: column; gap: 20px; max-width: 1280px; width: 100%; }
+.content { padding: 24px; display: flex; flex-direction: column; gap: 20px; width: 100%; box-sizing: border-box; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .page-head h2 { font-size: 22px; letter-spacing: -0.01em; }
 .page-head p { margin: 2px 0 0; color: var(--muted); }

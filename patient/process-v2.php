@@ -1,6 +1,8 @@
 <?php
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/remember.php";
+remember_autologin();
 
 header("Cache-Control: no-store, no-cache, must-revalidate");
 

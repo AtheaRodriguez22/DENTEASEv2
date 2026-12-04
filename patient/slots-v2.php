@@ -3,6 +3,8 @@
 // The booking form calls this when the patient picks a dentist and a date.
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/remember.php";
+remember_autologin();
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store, no-cache, must-revalidate");
 

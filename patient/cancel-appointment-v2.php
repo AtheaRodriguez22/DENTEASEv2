@@ -2,6 +2,8 @@
 // patient/cancel-appointment-v2.php - a patient cancels THEIR OWN future appointment (POST only).
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/remember.php";
+remember_autologin();
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: signin-login-v2.php");

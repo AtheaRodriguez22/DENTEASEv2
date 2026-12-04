@@ -19,4 +19,8 @@ if (isset($_SESSION['last_activity']) && time() - $_SESSION['last_activity'] > 1
     session_start();
     $_SESSION['flash'] = ['type' => 'error', 'msg' => 'Your session expired. Please log in again.'];
 }
+// Restore the login from a "Remember me" cookie, if there is one
+require_once __DIR__ . '/remember.php';
+remember_autologin();
+
 $_SESSION['last_activity'] = time();

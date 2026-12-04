@@ -2,6 +2,8 @@
 // patient/process-message-v2.php - saves a message from the Contact page for the admin's Messages inbox.
 session_name("dentease_v2");
 session_start();
+require_once __DIR__ . "/../includes/remember.php";
+remember_autologin();
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: contact-info-v2.php");
