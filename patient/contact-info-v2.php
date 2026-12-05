@@ -139,7 +139,11 @@ function picked($key, $value)
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label">Phone Number</label>
-            <input type="tel" name="txtPhone" class="form-control required" placeholder="Enter phone number" value="<?php echo old('txtPhone'); ?>" required>
+            <input type="tel" name="txtPhone" id="txtPhone" class="form-control required" placeholder="09XXXXXXXXX"
+                   inputmode="numeric" maxlength="11" minlength="11" pattern="09[0-9]{9}"
+                   title="Enter Phone Number"
+                   value="<?php echo old('txtPhone'); ?>" required>
+            <div class="form-text">Philippines +63</div>
           </div>
           <div class="col-md-6">
             <label class="form-label">Email Address</label>
@@ -298,6 +302,29 @@ function picked($key, $value)
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/script-v2.js"></script>
+<script>
+(function () {
+  var phone = document.getElementById("txtPhone");
+  if (!phone) return;
+
+  function check() {
+    var v = phone.value;
+    if (v.length > 0 && v.indexOf("09") !== 0 && v.length >= 2) {
+      phone.setCustomValidity("Mobile number must start with 09.");
+    } else if (v.length > 0 && v.length < 11) {
+      phone.setCustomValidity("Mobile number must be exactly 11 digits.");
+    } else {
+      phone.setCustomValidity("");
+    }
+  }
+
+  phone.addEventListener("input", function () {
+    phone.value = phone.value.replace(/\D/g, "").slice(0, 11);
+    check();
+  });
+  check();
+})();
+</script>
 <?php include __DIR__ . "/../includes/notify-v2.php"; ?>
 </body>
 </html>
