@@ -28,7 +28,7 @@ if ($isPost) {
     csrf_check();
     $errors = [];
     if ($name === '' || strlen($name) > 100)                          { $errors[] = 'Enter the patient’s name.'; }
-    if (!preg_match('/^[0-9+\-\s()]{7,20}$/', $phone))                { $errors[] = 'Enter a valid phone number.'; }
+    if (!preg_match('/^09[0-9]{9}$/', $phone))                        { $errors[] = 'Enter a valid 11-digit mobile number starting with 09.'; }
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL))  { $errors[] = 'The email address is not valid.'; }
     if (!in_array($service, $serviceIds, true))                       { $errors[] = 'Choose a service.'; }
     if (!in_array($dentist, $dentistIds, true))                       { $errors[] = 'Choose a dentist.'; }
@@ -73,7 +73,7 @@ require_once __DIR__ . '/includes/admin-header.php';
     <?= csrf_field() ?>
     <div class="form-grid">
       <div class="field"><label for="name">Patient name</label><input id="name" type="text" name="name" maxlength="100" value="<?= e($name) ?>" required></div>
-      <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" name="phone" maxlength="20" value="<?= e($phone) ?>" required></div>
+      <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" name="phone" placeholder="09XXXXXXXXX" inputmode="numeric" maxlength="11" minlength="11" pattern="09[0-9]{9}" title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09171234567)" value="<?= e($phone) ?>" required></div>
       <div class="field"><label for="email">Email (optional)</label><input id="email" type="email" name="email" maxlength="120" value="<?= e($email) ?>"></div>
       <div class="field"><label for="service">Service</label>
         <select id="service" name="service" required><option value="">Choose a service</option>
@@ -106,5 +106,27 @@ require_once __DIR__ . '/includes/admin-header.php';
     </div>
   </form>
 </section>
+
+<script>
+(function () {
+  var phone = document.getElementById('phone');
+  if (!phone) return;
+  function check() {
+    var v = phone.value;
+    if (v.length >= 2 && v.indexOf('09') !== 0) {
+      phone.setCustomValidity('Mobile number must start with 09.');
+    } else if (v.length > 0 && v.length < 11) {
+      phone.setCustomValidity('Mobile number must be exactly 11 digits.');
+    } else {
+      phone.setCustomValidity('');
+    }
+  }
+  phone.addEventListener('input', function () {
+    phone.value = phone.value.replace(/\D/g, '').slice(0, 11);
+    check();
+  });
+  check();
+})();
+</script>
 
 <?php require_once __DIR__ . '/includes/admin-footer.php'; ?>
