@@ -1,9 +1,7 @@
--- DentEase database (MySQL / MariaDB). Run the whole file in phpMyAdmin: SQL tab, paste, Go.
--- It creates the database, every table, demo data, a demo admin, and a demo patient.
--- This file matches the live database, including patient_seen_status, the clinic settings,
--- and the extra services, so no other update file is needed.
---
--- WARNING: it DROPS and recreates every table EXCEPT `users` (existing accounts are kept).
+-- DentEase database (MySQL / MariaDB).
+-- WARNING: it DROPS and recreates every table EXCEPT `users`, `auth_tokens` and `password_resets`
+-- (existing accounts and their login tokens are kept).
+
 -- Do not run it on a database that holds data you want to keep.
 -- Needs MariaDB or MySQL 5.7+ (XAMPP and InfinityFree both work).
 CREATE DATABASE IF NOT EXISTS dentease_db CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
@@ -33,7 +31,6 @@ ALTER TABLE users
 -- ---------------------------------------------------------------- demo accounts (fake, safe to show)
 -- Admin   : admin@dentease.com / Admin@12345
 -- Patient : demo@dentease.com  / dentease123
--- To change the admin's name, edit the two 'Samantha Jurrien Calimoso' values below.
 INSERT INTO users (full_name, email, password, role)
 SELECT 'Samantha Jurrien Calimoso', 'admin@dentease.com', '$2y$10$l8TTioRZmgJDqFM9DYenYOYwxmRBjUSdCKuK8a8IaleCLh/Wm2bdS', 'admin' FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'admin@dentease.com');
@@ -43,6 +40,29 @@ WHERE email = 'admin@dentease.com';
 INSERT INTO users (full_name, email, password, role)
 SELECT 'Demo Patient', 'demo@dentease.com', '$2y$10$cB/E5YY8CVKCMtFVMVfFi.o5fxVsIpXoOweg/vURHhfOovjGzxF1W', 'patient' FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'demo@dentease.com');
+
+-- ---------------------------------------------------------------- auth tables (kept, like users)
+-- "Remember me" and "Forgot password". Created only if missing, so existing tokens are kept.
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT NOT NULL,
+  selector   CHAR(18) NOT NULL UNIQUE,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_user (user_id),
+  FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_user (user_id),
+  FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------- lookups
 CREATE TABLE specializations (
@@ -141,6 +161,7 @@ CREATE TABLE appointments (
   patient_seen_status VARCHAR(20) NULL,       -- what the patient was last told: confirmed, rejected, or moved
   INDEX idx_slot (dentist_id, appt_date, appt_time),
   INDEX idx_user (user_id),
+  FOREIGN KEY (user_id)    REFERENCES users(user_id) ON DELETE SET NULL,
   FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE SET NULL,
   FOREIGN KEY (dentist_id) REFERENCES dentists(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
@@ -153,7 +174,8 @@ CREATE TABLE appointment_logs (
   new_status     VARCHAR(20) NOT NULL,
   note           VARCHAR(255) NULL,
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id) ON DELETE CASCADE
+  FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id) ON DELETE CASCADE,
+  FOREIGN KEY (changed_by)     REFERENCES users(user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------- messages, visits, settings
