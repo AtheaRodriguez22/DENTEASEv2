@@ -40,7 +40,7 @@ function approval_problem(array $a): ?string
     return null;
 }
 
-/** Changes a status and writes the history row. Returns false when the appointment does not exist. */
+/** Changes a status; MySQL trigger trg_appointments_after_update logs it automatically. */
 function change_status(int $id, string $to, string $note = ''): bool
 {
     $pdo = db();
@@ -48,15 +48,14 @@ function change_status(int $id, string $to, string $note = ''): bool
     try {
         $st = $pdo->prepare('SELECT status FROM appointments WHERE appointment_id = ? FOR UPDATE');
         $st->execute([$id]);
-        $old = $st->fetchColumn();
-        if ($old === false) {
+        if ($st->fetchColumn() === false) {
             $pdo->rollBack();
             return false;
         }
+        // Passes the logged-in admin's user_id to MySQL so the trigger knows who made the change
+        $pdo->prepare('SET @current_user_id = ?')->execute([$_SESSION['user_id'] ?? null]);
         $pdo->prepare('UPDATE appointments SET status = ?, reject_reason = ? WHERE appointment_id = ?')
             ->execute([$to, $to === 'rejected' ? $note : null, $id]);
-        $pdo->prepare('INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$id, $_SESSION['user_id'] ?? null, $old, $to, $note !== '' ? $note : null]);
         $pdo->commit();
         return true;
     } catch (Throwable $e) {
@@ -65,8 +64,7 @@ function change_status(int $id, string $to, string $note = ''): bool
     }
 }
 
-const SELECT_APPT = 'SELECT a.appointment_id AS id, a.full_name, a.phone, a.email, a.status, a.appt_date, a.appt_time,
-        a.created_at, s.name AS service, d.name AS dentist
-    FROM appointments a
-    LEFT JOIN services s ON s.id = a.service_id
-    LEFT JOIN dentists d ON d.id = a.dentist_id';
+// Queries the MySQL View instead of repeating LEFT JOINs
+const SELECT_APPT = 'SELECT id, full_name, phone, email, status, appt_date, appt_time,
+        created_at, service, dentist
+    FROM vw_appointment_details a';
