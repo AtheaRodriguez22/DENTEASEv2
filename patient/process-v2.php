@@ -44,6 +44,12 @@ $fullName          = trim($_POST["txtFullName"] ?? "");
 $dob               = $_POST["txtDOB"] ?? "";
 $gender            = $_POST["ddlGender"] ?? "";
 $phone             = trim($_POST["txtPhone"] ?? "");
+if (!preg_match('/^09\d{9}$/', $phone)) {
+    $_SESSION["booking_error"] = "Please enter a valid 11-digit mobile number starting with 09.";
+    $_SESSION["booking_data"]  = $_POST;
+    header("Location: contact-info-v2.php");
+    exit;
+}
 $email             = trim($_POST["txtEmail"] ?? "");
 $address           = trim($_POST["taAddress"] ?? "");
 $serviceId         = (int) ($_POST["ddlService"] ?? 0);
