@@ -16,8 +16,8 @@ if (empty($_SESSION['visit_counted'])) {            // once per browser session
     // Site-wide count (database)
     try {
         db()->prepare(
-            'INSERT INTO site_visits (visit_date, visits) VALUES (CURDATE(), 1)
-             ON DUPLICATE KEY UPDATE visits = visits + 1'
+            'INSERT INTO site_visits (visit_date, visits) VALUES (CURRENT_DATE, 1)
+             ON CONFLICT (visit_date) DO UPDATE SET visits = site_visits.visits + 1'
         )->execute();
     } catch (Throwable $e) { /* never break a public page because of a counter */ }
 }

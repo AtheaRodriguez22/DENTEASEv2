@@ -1,0 +1,6 @@
+{
+  "name": "dentease",
+  "private": true,
+  "description": "DentEase - PHP app on Vercel (vercel-php) with Supabase Postgres",
+  "engines": { "node": "22.x" }
+}

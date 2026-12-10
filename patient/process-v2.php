@@ -140,21 +140,24 @@ try {
         showMessage("That time is no longer available", "Please pick another time. Someone may have just booked it.");
     }
 
-    $pdo->prepare(
-        "INSERT INTO appointments
-            (user_id, full_name, date_of_birth, gender, phone, email, address,
-             service_id, dentist_id, appt_date, appt_time, reason,
-             medical_conditions, allergies, medications, past_treatments)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    )->execute([
+    // The stored procedure re-validates date, blocked days, working hours and double-booking, then inserts.
+    // The last NULL is its OUT parameter (the new appointment id). The insert trigger writes the history row.
+    db_set_actor($pdo, $userId);
+    $stmt = $pdo->prepare("CALL sp_book_appointment(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL)");
+    $stmt->execute([
         $userId, $fullName, $dob, $gender, $phone, $email, $address,
         $serviceId, $dentistId, $apptDate, $apptTime . ":00", $serviceName,
         $nullable($medicalConditions), $nullable($allergies), $nullable($medications), $nullable($pastTreatments),
     ]);
+    $stmt->closeCursor();
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
+    }
+    // Postgres SQLSTATE P0001 = one of the RAISE EXCEPTION messages from sp_book_appointment
+    if (db_is_booking_rule_error($e)) {
+        showMessage("Booking unavailable", db_exception_message($e));
     }
     showMessage("Something went wrong", "We could not save your request. Please try again.");
 }

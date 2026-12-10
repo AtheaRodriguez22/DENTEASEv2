@@ -14,7 +14,7 @@ $from = $_GET['from'] ?? '';
 $to   = $_GET['to'] ?? '';
 
 $where = []; $args = [];
-if ($q !== '')                { $where[] = '(a.full_name LIKE ? OR a.email LIKE ?)'; $args[] = "%$q%"; $args[] = "%$q%"; }
+if ($q !== '')                { $where[] = '(a.full_name ILIKE ? OR a.email ILIKE ?)'; $args[] = "%$q%"; $args[] = "%$q%"; }
 if (isset($statuses[$fs]))    { $where[] = 'a.status = ?'; $args[] = $fs; }
 if ($fd)                      { $where[] = 'a.dentist_id = ?'; $args[] = $fd; }
 if (valid_date($from))        { $where[] = 'a.appt_date >= ?'; $args[] = $from; }

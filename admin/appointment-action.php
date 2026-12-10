@@ -55,11 +55,19 @@ switch ($action) {
         if (!valid_date($date) || $date < date('Y-m-d')) { flash_set('error', 'Pick a valid date that is not in the past.'); break; }
         if (!in_array($time, free_slots((int)$a['dentist_id'], $date, $id), true)) { flash_set('error', 'That slot is no longer available.'); break; }
         // 'moved' makes the patient's popup say so on their next page view (only for confirmed visits that belong to an account)
-        $pdo->prepare("UPDATE appointments SET appt_date = ?, appt_time = ?,
-                       patient_seen_status = IF(status = 'confirmed' AND user_id IS NOT NULL, 'moved', patient_seen_status)
-                       WHERE appointment_id = ?")->execute([$date, $time . ':00', $id]);
-        $pdo->prepare('INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$id, $_SESSION['user_id'], $status, $status, 'Rescheduled to ' . $date . ' ' . $time]);
+        // The trigger trg_appointments_after_update writes the "Rescheduled to ..." history row.
+        $pdo->beginTransaction();
+        try {
+            db_set_actor($pdo, (int)$_SESSION['user_id']);
+            $pdo->prepare("UPDATE appointments SET appt_date = ?, appt_time = ?,
+                           patient_seen_status = CASE WHEN status = 'confirmed' AND user_id IS NOT NULL THEN 'moved' ELSE patient_seen_status END
+                           WHERE appointment_id = ?")->execute([$date, $time . ':00', $id]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) { $pdo->rollBack(); }
+            flash_set('error', 'Could not reschedule the appointment. Try again.');
+            break;
+        }
         flash_set('success', 'Appointment #' . $id . ' moved to ' . fmt_date($date) . ', ' . fmt_time($time) . '.');
         break;
 

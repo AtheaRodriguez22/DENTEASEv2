@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!valid_date($date) || $date < date('Y-m-d')) { flash_set('error', 'Pick a valid date that is not in the past.'); redirect($back); }
         if (strlen($reason) > 150) { flash_set('error', 'The reason is limited to 150 characters.'); redirect($back); }
         $pdo->prepare('INSERT INTO blocked_dates (dentist_id, blocked_date, reason) VALUES (?, ?, ?)
-                       ON DUPLICATE KEY UPDATE reason = VALUES(reason)')->execute([$did, $date, $reason]);
+                       ON CONFLICT (dentist_id, blocked_date) DO UPDATE SET reason = EXCLUDED.reason')->execute([$did, $date, $reason]);
         flash_set('success', fmt_date($date) . ' is now blocked. Its slots are closed.');
 
     } elseif ($action === 'unblock') {
@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $sched = [];
 $blocks = [];
 if ($did) {
-    $st = $pdo->prepare('SELECT day_of_week, TIME_FORMAT(start_time, "%H:%i") AS s, TIME_FORMAT(end_time, "%H:%i") AS e, slot_minutes FROM schedules WHERE dentist_id = ?');
+    $st = $pdo->prepare("SELECT day_of_week, to_char(start_time, 'HH24:MI') AS s, to_char(end_time, 'HH24:MI') AS e, slot_minutes FROM schedules WHERE dentist_id = ?");
     $st->execute([$did]);
     foreach ($st->fetchAll() as $r) { $sched[(int)$r['day_of_week']] = $r; }
     $st = $pdo->prepare('SELECT id, blocked_date, reason FROM blocked_dates WHERE dentist_id = ? ORDER BY blocked_date');

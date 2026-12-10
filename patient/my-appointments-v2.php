@@ -34,10 +34,10 @@ if (!isset($tabs[$tab])) {
 // How many appointments in each tab (this patient only)
 $st = $pdo->prepare(
     "SELECT
-        COALESCE(SUM(status IN ('pending','confirmed') AND TIMESTAMP(appt_date, appt_time) >= ?), 0) AS upcoming,
-        COALESCE(SUM(status IN ('completed','no_show')
-                     OR (status IN ('pending','confirmed') AND TIMESTAMP(appt_date, appt_time) < ?)), 0) AS past,
-        COALESCE(SUM(status IN ('cancelled','rejected')), 0) AS closed
+        COUNT(*) FILTER (WHERE status IN ('pending','confirmed') AND (appt_date + appt_time) >= ?) AS upcoming,
+        COUNT(*) FILTER (WHERE status IN ('completed','no_show')
+                     OR (status IN ('pending','confirmed') AND (appt_date + appt_time) < ?)) AS past,
+        COUNT(*) FILTER (WHERE status IN ('cancelled','rejected')) AS closed
      FROM appointments WHERE user_id = ?"
 );
 $st->execute([$now, $now, $userId]);
@@ -45,11 +45,11 @@ $counts = $st->fetch();
 
 // The list for the chosen tab
 if ($tab === "upcoming") {
-    $cond = "a.status IN ('pending','confirmed') AND TIMESTAMP(a.appt_date, a.appt_time) >= ?";
+    $cond = "a.status IN ('pending','confirmed') AND (a.appt_date + a.appt_time) >= ?";
     $args = [$userId, $now];
     $order = "a.appt_date ASC, a.appt_time ASC";
 } elseif ($tab === "past") {
-    $cond = "(a.status IN ('completed','no_show') OR (a.status IN ('pending','confirmed') AND TIMESTAMP(a.appt_date, a.appt_time) < ?))";
+    $cond = "(a.status IN ('completed','no_show') OR (a.status IN ('pending','confirmed') AND (a.appt_date + a.appt_time) < ?))";
     $args = [$userId, $now];
     $order = "a.appt_date DESC, a.appt_time DESC";
 } else {

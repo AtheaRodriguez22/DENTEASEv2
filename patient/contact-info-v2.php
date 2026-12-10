@@ -9,18 +9,18 @@ header("Cache-Control: no-store, no-cache, must-revalidate");
 $isLoggedIn = isset($_SESSION["user_id"]);
 $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"] ?? "")[0] : "";
 
-require_once __DIR__ . "/../includes/db-v2.php";
+require_once __DIR__ . "/../includes/pdo.php";
 require_once __DIR__ . "/../includes/config.php";
 require_once __DIR__ . "/../includes/helpers.php";
 require_once __DIR__ . "/../includes/site-settings-v2.php";
 
 // Services and dentists come from the admin side. Each dentist lists the service ids they offer.
-$services = $conn->query("SELECT id, name FROM services WHERE is_active = 1 ORDER BY category, name")->fetch_all(MYSQLI_ASSOC);
-$dentistRows = $conn->query(
-    "SELECT d.id, d.name, GROUP_CONCAT(ds.service_id) AS svc
+$services = db()->query("SELECT id, name FROM services WHERE is_active = 1 ORDER BY category, name")->fetchAll();
+$dentistRows = db()->query(
+    "SELECT d.id, d.name, string_agg(ds.service_id::text, ',') AS svc
      FROM dentists d LEFT JOIN dentist_services ds ON ds.dentist_id = d.id
      WHERE d.is_active = 1 GROUP BY d.id, d.name ORDER BY d.name"
-)->fetch_all(MYSQLI_ASSOC);
+)->fetchAll();
 
 $site          = site_settings();
 $presetService = (int) ($_GET["service"] ?? 0);        // "Book this service" on the Services page

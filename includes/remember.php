@@ -1,7 +1,7 @@
 <?php
 // includes/remember.php - "Remember me" (long-lived login cookie) for DentEase.
 // The cookie holds "selector:validator". Only a SHA-256 hash of the validator is stored in the
-// `auth_tokens` table, so a leaked database cannot be used to log in. Needs database/auth-update.sql.
+// `auth_tokens` table, so a leaked database cannot be used to log in. The table is created by database/supabase-schema.sql.
 require_once __DIR__ . '/pdo.php';
 
 const REMEMBER_COOKIE = 'dentease_remember';
@@ -26,7 +26,7 @@ function remember_issue(int $userId): void
         $validator = bin2hex(random_bytes(32));
         db()->prepare(
             'INSERT INTO auth_tokens (user_id, selector, token_hash, expires_at)
-             VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ' . REMEMBER_DAYS . ' DAY))'
+             VALUES (?, ?, ?, NOW() + INTERVAL \'' . REMEMBER_DAYS . ' days\')'
         )->execute([$userId, $selector, hash('sha256', $validator)]);
         remember_set_cookie($selector . ':' . $validator, time() + REMEMBER_DAYS * 86400);
     } catch (Throwable $e) {

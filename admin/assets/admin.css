@@ -106,7 +106,7 @@ a { color: var(--accent); }
 .page-title { font-size: 18px; letter-spacing: -0.01em; }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .who { color: var(--muted); }
-.menu-btn { display: none; }
+.icon-btn.menu-btn { display: none; }          /* hidden on wide screens; .icon-btn comes later, so the rule needs this extra class */
 .icon-btn {
   display: inline-grid; place-items: center; width: 36px; height: 36px;
   background: transparent; color: var(--text); border: 1px solid var(--line);
@@ -223,7 +223,7 @@ input[type="text"], input[type="search"], input[type="date"], select {
   }
   body.menu-open .sidebar { transform: none; }
   body.menu-open .scrim { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(0,0,0,.5); }
-  .menu-btn { display: inline-grid; }
+  .icon-btn.menu-btn { display: inline-grid; }
   .who { display: none; }
   .topbar, .content { padding-left: 16px; padding-right: 16px; }
 }

@@ -43,19 +43,19 @@ if ($isPost) {
                 $pdo->rollBack();
                 $errors[] = 'That slot was just taken. Pick another.';
             } else {
-                $pdo->prepare('INSERT INTO appointments (full_name, phone, email, service_id, dentist_id, appt_date, appt_time, status)
-                               VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-                    ->execute([$name, $phone, $email !== '' ? $email : null, $service, $dentist, $date, $time . ':00', 'confirmed']);
-                $newId = (int)$pdo->lastInsertId();
-                $pdo->prepare('INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note) VALUES (?, ?, NULL, ?, ?)')
-                    ->execute([$newId, $_SESSION['user_id'], 'confirmed', 'Walk-in created by admin']);
+                // Stored procedure validates and inserts; the insert trigger logs "Walk-in created by admin".
+                db_set_actor($pdo, (int)$_SESSION['user_id']);
+                $call = $pdo->prepare("CALL sp_book_appointment(NULL, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?, 'Walk-in', NULL, NULL, NULL, NULL, 'confirmed', NULL)");
+                $call->execute([$name, $phone, $email !== '' ? $email : null, $service, $dentist, $date, $time . ':00']);
+                $newId = (int)$call->fetchColumn();
+                $call->closeCursor();
                 $pdo->commit();
                 flash_set('success', 'Walk-in saved as Confirmed (appointment #' . $newId . ').');
                 redirect('appointments.php?view=' . $newId);
             }
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
-            $errors[] = 'Could not save the appointment. Try again.';
+            $errors[] = db_is_booking_rule_error($e) ? db_exception_message($e) : 'Could not save the appointment. Try again.';
         }
     }
     if ($errors) { flash_set('error', implode(' ', $errors)); }
