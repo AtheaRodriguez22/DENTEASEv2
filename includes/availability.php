@@ -35,7 +35,7 @@ function day_info(int $dentistId, string $date, ?int $ignoreId = null): array
         return ['state' => 'blocked', 'reason' => $block['reason'], 'slots' => []];
     }
 
-    $sql = "SELECT a.appointment_id, a.full_name, a.status, TIME_FORMAT(a.appt_time, '%H:%i') AS t, s.name AS service
+    $sql = "SELECT a.appointment_id, a.full_name, a.status, to_char(a.appt_time, 'HH24:MI') AS t, s.name AS service
             FROM appointments a LEFT JOIN services s ON s.id = a.service_id
             WHERE a.dentist_id = ? AND a.appt_date = ? AND a.status IN (" . BLOCKING_STATUSES . ')';
     $args = [$dentistId, $date];

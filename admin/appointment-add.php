@@ -35,30 +35,27 @@ if ($isPost) {
     if ($date < date('Y-m-d'))                                        { $errors[] = 'The date cannot be in the past.'; }
     if (!in_array($time, $slots, true))                               { $errors[] = 'Pick an open time slot.'; }
 
-      if (!$errors) {
+    if (!$errors) {
         $pdo->beginTransaction();
         try {
-            $pdo->query('SELECT id FROM dentists WHERE id = ' . (int)$dentist . ' FOR UPDATE')->fetchAll();
-            $stmt = $pdo->prepare(
-                "CALL sp_book_appointment(NULL, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?, 'Walk-in', NULL, NULL, NULL, NULL, 'confirmed', @new_appt_id)"
-            );
-            $stmt->execute([$name, $phone, $email !== '' ? $email : null, $service, $dentist, $date, $time . ':00']);
-            $stmt->closeCursor();
-
-            $newId = (int)$pdo->query('SELECT @new_appt_id')->fetchColumn();
-            $pdo->commit();
-            flash_set('success', 'Walk-in saved as Confirmed (appointment #' . $newId . ').');
-            redirect('appointments.php?view=' . $newId);
-        } catch (PDOException $e) {
-            if ($pdo->inTransaction()) { $pdo->rollBack(); }
-            if (($e->errorInfo[1] ?? 0) === 1644) {
-                $errors[] = $e->errorInfo[2];
+            $pdo->query('SELECT id FROM dentists WHERE id = ' . (int)$dentist . ' FOR UPDATE');   // serialize bookings per dentist
+            if (!in_array($time, free_slots($dentist, $date), true)) {
+                $pdo->rollBack();
+                $errors[] = 'That slot was just taken. Pick another.';
             } else {
-                $errors[] = 'Could not save the appointment. Try again.';
+                // Stored procedure validates and inserts; the insert trigger logs "Walk-in created by admin".
+                db_set_actor($pdo, (int)$_SESSION['user_id']);
+                $call = $pdo->prepare("CALL sp_book_appointment(NULL, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?, 'Walk-in', NULL, NULL, NULL, NULL, 'confirmed', NULL)");
+                $call->execute([$name, $phone, $email !== '' ? $email : null, $service, $dentist, $date, $time . ':00']);
+                $newId = (int)$call->fetchColumn();
+                $call->closeCursor();
+                $pdo->commit();
+                flash_set('success', 'Walk-in saved as Confirmed (appointment #' . $newId . ').');
+                redirect('appointments.php?view=' . $newId);
             }
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
-            $errors[] = 'Could not save the appointment. Try again.';
+            $errors[] = db_is_booking_rule_error($e) ? db_exception_message($e) : 'Could not save the appointment. Try again.';
         }
     }
     if ($errors) { flash_set('error', implode(' ', $errors)); }

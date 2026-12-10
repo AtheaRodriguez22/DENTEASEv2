@@ -107,6 +107,46 @@ function get_setting(string $key, string $default = ''): string
     }
 }
 
+// ---------------------------------------------------------------- image uploads
+// With SUPABASE_URL + SUPABASE_SERVICE_KEY set (Vercel), images go to Supabase Storage, because Vercel's disk is
+// read-only and wiped between requests. Without them (XAMPP), images are saved in the /uploads folder as before.
+// Either way the database stores the same short path, e.g. "dentists/ab12cd34ef56ab78.png".
+
+function storage_enabled(): bool
+{
+    return SUPABASE_URL !== '' && SUPABASE_SERVICE_KEY !== '';
+}
+
+// Address of an uploaded image for use in <img src>. $localPrefix is how a page reaches the site root locally.
+function upload_url(?string $rel, ?string $localPrefix = null): string
+{
+    if (!$rel) {
+        return '';
+    }
+    if (storage_enabled()) {
+        return rtrim(SUPABASE_URL, '/') . '/storage/v1/object/public/' . rawurlencode(SUPABASE_BUCKET) . '/' . $rel;
+    }
+    return ($localPrefix ?? BASE_URL . '/') . 'uploads/' . $rel;
+}
+
+function storage_request(string $method, string $path, ?string $body = null, ?string $contentType = null): bool
+{
+    $ch = curl_init(rtrim(SUPABASE_URL, '/') . '/storage/v1/' . $path);
+    $headers = ['Authorization: Bearer ' . SUPABASE_SERVICE_KEY, 'apikey: ' . SUPABASE_SERVICE_KEY];
+    if ($contentType) { $headers[] = 'Content-Type: ' . $contentType; }
+    curl_setopt_array($ch, [
+        CURLOPT_CUSTOMREQUEST  => $method,
+        CURLOPT_HTTPHEADER     => $headers,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 20,
+    ]);
+    if ($body !== null) { curl_setopt($ch, CURLOPT_POSTFIELDS, $body); }
+    curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return $code >= 200 && $code < 300;
+}
+
 // Validates and stores an uploaded image. Returns "subdir/file.ext" or null. Sets $error on failure.
 function upload_image(string $field, string $subdir, ?string &$error = null): ?string
 {
@@ -122,17 +162,30 @@ function upload_image(string $field, string $subdir, ?string &$error = null): ?s
     $types = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
     if (!$info || !isset($types[$info[2]])) { $error = 'Only JPG, PNG, or WEBP images are allowed.'; return null; }
 
+    $name = bin2hex(random_bytes(8)) . '.' . $types[$info[2]];
+    $rel  = $subdir . '/' . $name;
+
+    if (storage_enabled()) {
+        $ok = storage_request('POST', 'object/' . rawurlencode(SUPABASE_BUCKET) . '/' . $rel,
+                              file_get_contents($f['tmp_name']), $info['mime']);
+        if (!$ok) { $error = 'Could not save the image.'; return null; }
+        return $rel;
+    }
+
     $dir = __DIR__ . '/../uploads/' . $subdir;
     if (!is_dir($dir)) { mkdir($dir, 0755, true); }
-    $name = bin2hex(random_bytes(8)) . '.' . $types[$info[2]];
     if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) { $error = 'Could not save the image.'; return null; }
-    return $subdir . '/' . $name;
+    return $rel;
 }
 
 // Removes an image this site uploaded. Only paths made by upload_image() are accepted, so nothing else can be deleted.
 function delete_upload(?string $rel): void
 {
     if (!$rel || !preg_match('#^(dentists|hmos)/[a-f0-9]{16}\.(jpg|png|webp)$#', $rel)) {
+        return;
+    }
+    if (storage_enabled()) {
+        storage_request('DELETE', 'object/' . rawurlencode(SUPABASE_BUCKET) . '/' . $rel);
         return;
     }
     $file = __DIR__ . '/../uploads/' . $rel;

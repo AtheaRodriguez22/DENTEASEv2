@@ -40,7 +40,7 @@ function approval_problem(array $a): ?string
     return null;
 }
 
-/** Changes a status; MySQL trigger trg_appointments_after_update logs it automatically. */
+/** Changes a status; the trigger trg_appointments_after_update writes the history row. Returns false when the appointment does not exist. */
 function change_status(int $id, string $to, string $note = ''): bool
 {
     $pdo = db();
@@ -48,12 +48,12 @@ function change_status(int $id, string $to, string $note = ''): bool
     try {
         $st = $pdo->prepare('SELECT status FROM appointments WHERE appointment_id = ? FOR UPDATE');
         $st->execute([$id]);
-        if ($st->fetchColumn() === false) {
+        $old = $st->fetchColumn();
+        if ($old === false) {
             $pdo->rollBack();
             return false;
         }
-        // Passes the logged-in admin's user_id to MySQL so the trigger knows who made the change
-        $pdo->prepare('SET @current_user_id = ?')->execute([$_SESSION['user_id'] ?? null]);
+        db_set_actor($pdo, isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null);   // so the trigger knows which admin did it
         $pdo->prepare('UPDATE appointments SET status = ?, reject_reason = ? WHERE appointment_id = ?')
             ->execute([$to, $to === 'rejected' ? $note : null, $id]);
         $pdo->commit();
@@ -64,7 +64,7 @@ function change_status(int $id, string $to, string $note = ''): bool
     }
 }
 
-// Queries the MySQL View instead of repeating LEFT JOINs
+// Reads the view vw_appointment_details instead of repeating the LEFT JOINs
 const SELECT_APPT = 'SELECT id, full_name, phone, email, status, appt_date, appt_time,
         created_at, service, dentist
     FROM vw_appointment_details a';

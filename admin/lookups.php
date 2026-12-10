@@ -115,7 +115,7 @@ require_once __DIR__ . '/includes/admin-header.php';
       <?php else: ?>
       <tr>
         <td><?= e($r['name']) ?></td>
-        <?php if ($tab === 'hmo'): ?><td><?= $r['logo'] ? '<img class="thumb" src="' . e(BASE_URL) . '/uploads/' . e($r['logo']) . '" alt="">' : '-' ?></td>
+        <?php if ($tab === 'hmo'): ?><td><?= $r['logo'] ? '<img class="thumb" src="' . e(upload_url($r['logo'])) . '" alt="">' : '-' ?></td>
         <td style="white-space:normal; max-width:420px"><?= e(($r['description'] ?? '') !== '' ? $r['description'] : '-') ?></td><?php endif; ?>
         <td><div class="row-actions">
           <a class="btn btn-sm btn-ghost" href="<?= e($back) ?>&amp;edit=<?= (int)$r['id'] ?>"><?= $tab === 'hmo' ? 'Edit' : 'Rename' ?></a>

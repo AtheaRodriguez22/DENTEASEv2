@@ -38,9 +38,9 @@ if (($_GET['export'] ?? '') === 'csv') {
 }
 
 $sum = $pdo->prepare("SELECT COUNT(*) AS total,
-        SUM(a.status = 'completed') AS completed,
-        SUM(a.status IN ('cancelled','rejected')) AS dropped,
-        SUM(a.status = 'no_show') AS noshow
+        COUNT(*) FILTER (WHERE a.status = 'completed') AS completed,
+        COUNT(*) FILTER (WHERE a.status IN ('cancelled','rejected')) AS dropped,
+        COUNT(*) FILTER (WHERE a.status = 'no_show') AS noshow
     FROM appointments a $w");
 $sum->execute($args);
 $t = $sum->fetch();
@@ -49,17 +49,17 @@ $noRate = $total ? round(((int)$t['noshow']) / $total * 100) : 0;
 
 $group = function (string $col, string $join, string $alias) use ($pdo, $w, $args) {
     $st = $pdo->prepare("SELECT COALESCE($col, 'Not set') AS label, COUNT(*) AS total,
-            SUM(a.status = 'completed') AS completed, SUM(a.status = 'pending') AS pending
-        FROM appointments a $join $w GROUP BY label ORDER BY total DESC");
+            COUNT(*) FILTER (WHERE a.status = 'completed') AS completed, COUNT(*) FILTER (WHERE a.status = 'pending') AS pending
+        FROM appointments a $join $w GROUP BY 1 ORDER BY total DESC");
     $st->execute($args);
     return $st->fetchAll();
 };
 $byDentist = $group('d.name', 'LEFT JOIN dentists d ON d.id = a.dentist_id', 'd');
 $byService = $group('s.name', 'LEFT JOIN services s ON s.id = a.service_id', 's');
 
-$st = $pdo->prepare("SELECT DATE_FORMAT(a.appt_date, '%b %Y') AS label, COUNT(*) AS total,
-        SUM(a.status = 'completed') AS completed, SUM(a.status = 'pending') AS pending
-    FROM appointments a $w GROUP BY DATE_FORMAT(a.appt_date, '%Y-%m'), label ORDER BY DATE_FORMAT(a.appt_date, '%Y-%m')");
+$st = $pdo->prepare("SELECT to_char(a.appt_date, 'Mon YYYY') AS label, COUNT(*) AS total,
+        COUNT(*) FILTER (WHERE a.status = 'completed') AS completed, COUNT(*) FILTER (WHERE a.status = 'pending') AS pending
+    FROM appointments a $w GROUP BY to_char(a.appt_date, 'YYYY-MM'), 1 ORDER BY to_char(a.appt_date, 'YYYY-MM')");
 $st->execute($args);
 $byMonth = $st->fetchAll();
 

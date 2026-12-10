@@ -187,7 +187,8 @@ $conn->close();
             </label>
             <a href="forgot-password-v2.php">Forgot password?</a>
           </div>
-          <p class="field-hint mb-3">Demo account: demo@dentease.com / dentease123</p>
+          <p class="field-hint mb-1">Admin demo account: admin@dentease.com / Admin@12345</p>
+          <p class="field-hint mb-3">Patient demo account: demo@dentease.com / dentease123</p>
           <button type="submit" name="btnLogin" class="btn-navy w-100">Log In</button>
         </form>
       </div>

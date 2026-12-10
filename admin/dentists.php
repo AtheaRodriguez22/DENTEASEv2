@@ -57,17 +57,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $args[] = $id;
                 $pdo->prepare($sql)->execute($args);
             } else {
-                $pdo->prepare('INSERT INTO dentists (name, specialization_id, bio, photo, is_active) VALUES (?, ?, ?, ?, ?)')
-                    ->execute([$name, $spec, $bio !== '' ? $bio : null, $photo, $active]);
-                $id = (int)$pdo->lastInsertId();
+                $newD = $pdo->prepare('INSERT INTO dentists (name, specialization_id, bio, photo, is_active) VALUES (?, ?, ?, ?, ?) RETURNING id');
+                $newD->execute([$name, $spec, $bio !== '' ? $bio : null, $photo, $active]);
+                $id = (int)$newD->fetchColumn();
                 $ins = $pdo->prepare('INSERT INTO schedules (dentist_id, day_of_week, start_time, end_time, slot_minutes) VALUES (?, ?, ?, ?, ?)');
                 for ($day = 1; $day <= 5; $day++) { $ins->execute([$id, $day, '09:00', '17:00', 30]); }   // default Mon-Fri
             }
             $pdo->prepare('DELETE FROM dentist_hmos WHERE dentist_id = ?')->execute([$id]);
             $pdo->prepare('DELETE FROM dentist_services WHERE dentist_id = ?')->execute([$id]);
-            $h = $pdo->prepare('INSERT INTO dentist_hmos (dentist_id, hmo_id) SELECT ?, id FROM hmos WHERE id = ?');
+            $h = $pdo->prepare('INSERT INTO dentist_hmos (dentist_id, hmo_id) SELECT CAST(? AS INTEGER), id FROM hmos WHERE id = ?');
             foreach ($hmos as $x) { $h->execute([$id, $x]); }
-            $s = $pdo->prepare('INSERT INTO dentist_services (dentist_id, service_id) SELECT ?, id FROM services WHERE id = ?');
+            $s = $pdo->prepare('INSERT INTO dentist_services (dentist_id, service_id) SELECT CAST(? AS INTEGER), id FROM services WHERE id = ?');
             foreach ($svcs as $x) { $s->execute([$id, $x]); }
             $pdo->commit();
             delete_upload($oldPhoto);
@@ -98,9 +98,9 @@ if (isset($_GET['edit'])) {
 }
 $showForm = isset($_GET['add']) || $edit;
 
-$list = $pdo->query('SELECT d.*, sp.name AS spec,
-          (SELECT GROUP_CONCAT(h.name ORDER BY h.name SEPARATOR ", ") FROM dentist_hmos dh JOIN hmos h ON h.id = dh.hmo_id WHERE dh.dentist_id = d.id) AS hmos
-        FROM dentists d LEFT JOIN specializations sp ON sp.id = d.specialization_id ORDER BY d.name')->fetchAll();
+$list = $pdo->query("SELECT d.*, sp.name AS spec,
+          (SELECT string_agg(h.name, ', ' ORDER BY h.name) FROM dentist_hmos dh JOIN hmos h ON h.id = dh.hmo_id WHERE dh.dentist_id = d.id) AS hmos
+        FROM dentists d LEFT JOIN specializations sp ON sp.id = d.specialization_id ORDER BY d.name")->fetchAll();
 
 $pageTitle = 'Dentists';
 $active    = 'dentists';
@@ -151,7 +151,7 @@ require_once __DIR__ . '/includes/admin-header.php';
     <?php foreach ($list as $d): ?>
       <tr>
         <td>
-          <?php if ($d['photo']): ?><img class="thumb" src="<?= e(BASE_URL) ?>/uploads/<?= e($d['photo']) ?>" alt="">
+          <?php if ($d['photo']): ?><img class="thumb" src="<?= e(upload_url($d['photo'])) ?>" alt="">
           <?php else: ?><span class="thumb" aria-hidden="true"><?= e(strtoupper(substr(preg_replace('/^Dr\.?\s*/i', '', $d['name']), 0, 1))) ?></span><?php endif; ?>
           <?= e($d['name']) ?></td>
         <td><?= e($d['spec'] ?: '-') ?></td>

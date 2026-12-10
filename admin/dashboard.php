@@ -8,21 +8,21 @@ $one = function (string $sql) use ($pdo): int {
 };
 
 $stats = [
-    ['label' => "Today's appointments", 'value' => $one("SELECT COUNT(*) FROM appointments WHERE appt_date = CURDATE() AND status IN (" . BLOCKING_STATUSES . ")"), 'attention' => false],
+    ['label' => "Today's appointments", 'value' => $one("SELECT COUNT(*) FROM appointments WHERE appt_date = CURRENT_DATE AND status IN (" . BLOCKING_STATUSES . ")"), 'attention' => false],
     ['label' => 'Pending requests',     'value' => $one("SELECT COUNT(*) FROM appointments WHERE status = 'pending'"), 'attention' => true],
     ['label' => 'Active dentists',      'value' => $one('SELECT COUNT(*) FROM dentists WHERE is_active = 1'), 'attention' => false],
     ['label' => 'Services',             'value' => $one('SELECT COUNT(*) FROM services WHERE is_active = 1'), 'attention' => false],
     ['label' => 'Total visits',         'value' => $one('SELECT COALESCE(SUM(visits), 0) FROM site_visits'), 'attention' => false],
-    ['label' => 'Visits today',         'value' => $one('SELECT COALESCE(SUM(visits), 0) FROM site_visits WHERE visit_date = CURDATE()'), 'attention' => false],
+    ['label' => 'Visits today',         'value' => $one('SELECT COALESCE(SUM(visits), 0) FROM site_visits WHERE visit_date = CURRENT_DATE'), 'attention' => false],
 ];
 
 $pending = $pdo->query(SELECT_APPT . " WHERE a.status = 'pending' ORDER BY a.created_at DESC LIMIT 5")->fetchAll();
-$today   = $pdo->query(SELECT_APPT . " WHERE a.appt_date = CURDATE() AND a.status IN ('confirmed','completed') ORDER BY a.appt_time")->fetchAll();
+$today   = $pdo->query(SELECT_APPT . " WHERE a.appt_date = CURRENT_DATE AND a.status IN ('confirmed','completed') ORDER BY a.appt_time")->fetchAll();
 
 // Appointments per month, last 6 months
-$rows = $pdo->query("SELECT DATE_FORMAT(appt_date, '%Y-%m') AS ym, COUNT(*) AS c FROM appointments
-                     WHERE appt_date >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
-                       AND status NOT IN ('cancelled','rejected') GROUP BY ym")->fetchAll(PDO::FETCH_KEY_PAIR);
+$rows = $pdo->query("SELECT to_char(appt_date, 'YYYY-MM') AS ym, COUNT(*) AS c FROM appointments
+                     WHERE appt_date >= (date_trunc('month', CURRENT_DATE) - INTERVAL '5 months')::date
+                       AND status NOT IN ('cancelled','rejected') GROUP BY 1")->fetchAll(PDO::FETCH_KEY_PAIR);
 $monthly = [];
 for ($i = 5; $i >= 0; $i--) {
     $t = strtotime("first day of -$i month");
