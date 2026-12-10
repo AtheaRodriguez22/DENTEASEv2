@@ -133,32 +133,31 @@ $nullable = function ($v) { return $v !== "" ? $v : null; };
 
 try {
     $pdo->beginTransaction();
-    // Locks the dentist row so two simultaneous requests wait in line instead of colliding
-    $pdo->query("SELECT id FROM dentists WHERE id = " . $dentistId . " FOR UPDATE")->fetchAll();
+    $pdo->query("SELECT id FROM dentists WHERE id = " . $dentistId . " FOR UPDATE")->fetchAll();   // two patients cannot take the same slot
 
-    // Calls the stored procedure in MySQL (which validates the slot + runs the INSERT)
-    $stmt = $pdo->prepare(
-        "CALL sp_book_appointment(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', @new_appt_id)"
-    );
+    if (!in_array($apptTime, bookable_slots($dentistId, $apptDate), true)) {
+        $pdo->rollBack();
+        showMessage("That time is no longer available", "Please pick another time. Someone may have just booked it.");
+    }
+
+    // The stored procedure re-validates date, blocked days, working hours and double-booking, then inserts.
+    // The last NULL is its OUT parameter (the new appointment id). The insert trigger writes the history row.
+    db_set_actor($pdo, $userId);
+    $stmt = $pdo->prepare("CALL sp_book_appointment(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL)");
     $stmt->execute([
         $userId, $fullName, $dob, $gender, $phone, $email, $address,
         $serviceId, $dentistId, $apptDate, $apptTime . ":00", $serviceName,
         $nullable($medicalConditions), $nullable($allergies), $nullable($medications), $nullable($pastTreatments),
     ]);
-    $stmt->closeCursor(); // Required in PDO after CALL so subsequent queries don't fail
+    $stmt->closeCursor();
     $pdo->commit();
-} catch (PDOException $e) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
-    }
-    // MySQL error 1644 = our custom SIGNAL SQLSTATE '45000' exception from sp_book_appointment
-    if (($e->errorInfo[1] ?? 0) === 1644) {
-        showMessage("Booking unavailable", $e->errorInfo[2]);
-    }
-    showMessage("Something went wrong", "We could not save your request. Please try again.");
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
+    }
+    // Postgres SQLSTATE P0001 = one of the RAISE EXCEPTION messages from sp_book_appointment
+    if (db_is_booking_rule_error($e)) {
+        showMessage("Booking unavailable", db_exception_message($e));
     }
     showMessage("Something went wrong", "We could not save your request. Please try again.");
 }

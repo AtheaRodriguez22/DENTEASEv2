@@ -9,6 +9,7 @@ header("Cache-Control: no-store, no-cache, must-revalidate");
 $isLoggedIn = isset($_SESSION["user_id"]);
 $userFirstName = $isLoggedIn ? explode(" ", $_SESSION["user_name"])[0] : "";
 require_once __DIR__ . "/../includes/pdo.php";
+require_once __DIR__ . "/../includes/helpers.php";
 
 // Services and HMOs are managed by the admin (Clinic setup > Services, Lookups > HMOs)
 $services = [];
@@ -39,7 +40,7 @@ $staticLogos = [
 ];
 foreach ($hmos as $i => $h) {
     $key = strtolower(trim($h["name"]));
-    $hmos[$i]["src"] = !empty($h["logo"]) ? "../uploads/" . $h["logo"] : ($staticLogos[$key] ?? "");
+    $hmos[$i]["src"] = !empty($h["logo"]) ? upload_url($h["logo"], "../") : ($staticLogos[$key] ?? "");
 }
 
 $byCategory = [];

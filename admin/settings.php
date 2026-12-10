@@ -8,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'clinic') {
         $fields = ['clinic_name' => 80, 'address' => 200, 'phone' => 30, 'email' => 120, 'hours' => 200];
-        $up = $pdo->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)');
+        $up = $pdo->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?) ON CONFLICT (skey) DO UPDATE SET svalue = EXCLUDED.svalue');
         $bad = false;
         foreach ($fields as $key => $max) {
             $val = trim($_POST[$key] ?? '');

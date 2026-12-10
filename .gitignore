@@ -1,0 +1,15 @@
+# Secrets and local settings - never commit these
+includes/config.local.php
+includes/config.local*
+!includes/config.local.example.php
+.env
+.env.*
+# Visual Studio
+.vs/
+# Vercel
+.vercel/
+public/
+node_modules/
+# Images uploaded while testing on XAMPP (live uploads go to Supabase Storage)
+uploads/*
+!uploads/.gitkeep

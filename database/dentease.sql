@@ -4,8 +4,12 @@
 
 -- Do not run it on a database that holds data you want to keep.
 -- Needs MariaDB or MySQL 5.7+ (XAMPP and InfinityFree both work).
+-- Same view, triggers and stored procedure as database/supabase-schema.sql (that file is the Postgres/Supabase version).
+-- The live site (Supabase + Vercel) does NOT use this file; it is the XAMPP/MySQL copy.
 CREATE DATABASE IF NOT EXISTS dentease_db CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE dentease_db;
+
+DROP VIEW IF EXISTS vw_appointment_details;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS appointment_logs, appointments, blocked_dates, schedules,
@@ -32,13 +36,13 @@ ALTER TABLE users
 -- Admin   : admin@dentease.com / Admin@12345
 -- Patient : demo@dentease.com  / dentease123
 INSERT INTO users (full_name, email, password, role)
-SELECT 'Samantha Jurrien Calimoso', 'admin@dentease.com', '$2y$10$l8TTioRZmgJDqFM9DYenYOYwxmRBjUSdCKuK8a8IaleCLh/Wm2bdS', 'admin' FROM DUAL
+SELECT 'DentEase Admin', 'admin@dentease.com', '$2y$10$l8TTioRZmgJDqFM9DYenYOYwxmRBjUSdCKuK8a8IaleCLh/Wm2bdS', 'admin' FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'admin@dentease.com');
-UPDATE users SET full_name = 'Samantha Jurrien Calimoso', role = 'admin', status = 'active'
+UPDATE users SET full_name = 'DentEase Admin', role = 'admin', status = 'active'
 WHERE email = 'admin@dentease.com';
 
 INSERT INTO users (full_name, email, password, role)
-SELECT 'Demo Patient', 'demo@dentease.com', '$2y$10$cB/E5YY8CVKCMtFVMVfFi.o5fxVsIpXoOweg/vURHhfOovjGzxF1W', 'patient' FROM DUAL
+SELECT 'DentEase Admin', 'demo@dentease.com', '$2y$10$cB/E5YY8CVKCMtFVMVfFi.o5fxVsIpXoOweg/vURHhfOovjGzxF1W', 'patient' FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'demo@dentease.com');
 
 -- ---------------------------------------------------------------- auth tables (kept, like users)
@@ -304,7 +308,7 @@ FROM appointments a
 LEFT JOIN services s ON s.id = a.service_id
 LEFT JOIN dentists d ON d.id = a.dentist_id;
 
--- 2. TRIGGERS: Automatic audit trail into `appointment_logs.php`
+-- 2. TRIGGERS: Automatic audit trail into `appointment_logs`
 DELIMITER $$
 
 CREATE TRIGGER trg_appointments_after_insert

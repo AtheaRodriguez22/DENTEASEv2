@@ -5,43 +5,42 @@ if (!isset($_SESSION["user_id"])) {
     return;
 }
 
-require_once __DIR__ . "/db-v2.php";
+require_once __DIR__ . "/pdo.php";
 
 $notifyUser = (int) $_SESSION["user_id"];
+$notices    = [];
 
-$find = $conn->prepare(
-    "SELECT appointment_id, appt_date, appt_time, status, reject_reason, patient_seen_status
-     FROM appointments
-     WHERE user_id = ?
-       AND status IN ('confirmed', 'rejected')
-       AND (patient_seen_status IS NULL OR patient_seen_status <> status)
-     ORDER BY appt_date, appt_time"
-);
-if ($find === false) {
-    echo "<!-- Notification query failed: has the patient_seen_status column been added? -->";
+try {
+    $pdoN = db();
+    $find = $pdoN->prepare(
+        "SELECT appointment_id, appt_date, appt_time, status, reject_reason, patient_seen_status
+         FROM appointments
+         WHERE user_id = ?
+           AND status IN ('confirmed', 'rejected')
+           AND (patient_seen_status IS NULL OR patient_seen_status <> status)
+         ORDER BY appt_date, appt_time"
+    );
+    $find->execute([$notifyUser]);
+    foreach ($find->fetchAll() as $r) {
+        $notices[] = ["id" => $r["appointment_id"], "date" => $r["appt_date"], "time" => $r["appt_time"], "status" => $r["status"],
+                      "reason" => $r["reject_reason"], "seen" => $r["patient_seen_status"]];
+    }
+
+    // Remember what has been shown so the same popup does not appear again
+    if ($notices) {
+        $mark = $pdoN->prepare("UPDATE appointments SET patient_seen_status = ? WHERE appointment_id = ? AND user_id = ?");
+        foreach ($notices as $n) {
+            $mark->execute([$n["status"], $n["id"], $notifyUser]);
+        }
+    }
+} catch (Throwable $e) {
+    echo "<!-- Notification query failed -->";
     return;
 }
-$find->bind_param("i", $notifyUser);
-$find->execute();
-$find->bind_result($nId, $nDate, $nTime, $nStatus, $nReason, $nSeen);
-
-$notices = [];
-while ($find->fetch()) {
-    $notices[] = ["id" => $nId, "date" => $nDate, "time" => $nTime, "status" => $nStatus, "reason" => $nReason, "seen" => $nSeen];
-}
-$find->close();
 
 if (!$notices) {
     return;
 }
-
-// Remember what has been shown so the same popup does not appear again
-$mark = $conn->prepare("UPDATE appointments SET patient_seen_status = ? WHERE appointment_id = ? AND user_id = ?");
-foreach ($notices as $n) {
-    $mark->bind_param("sii", $n["status"], $n["id"], $notifyUser);
-    $mark->execute();
-}
-$mark->close();
 ?>
 <div class="modal fade" id="apptNotice" tabindex="-1" aria-labelledby="apptNoticeTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">

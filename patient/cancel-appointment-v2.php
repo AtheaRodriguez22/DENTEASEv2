@@ -53,7 +53,7 @@ try {
         back("error", "This appointment time has already passed.");
     }
 
-    $pdo->prepare("SET @current_user_id = ?")->execute([$userId]);
+    db_set_actor($pdo, $userId);   // the trigger trg_appointments_after_update logs "Cancelled by patient"
     $pdo->prepare("UPDATE appointments SET status = 'cancelled' WHERE appointment_id = ? AND user_id = ?")->execute([$id, $userId]);
     $pdo->commit();
 } catch (Throwable $e) {
