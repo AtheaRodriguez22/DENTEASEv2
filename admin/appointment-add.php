@@ -35,23 +35,26 @@ if ($isPost) {
     if ($date < date('Y-m-d'))                                        { $errors[] = 'The date cannot be in the past.'; }
     if (!in_array($time, $slots, true))                               { $errors[] = 'Pick an open time slot.'; }
 
-    if (!$errors) {
+      if (!$errors) {
         $pdo->beginTransaction();
         try {
-            $pdo->query('SELECT id FROM dentists WHERE id = ' . (int)$dentist . ' FOR UPDATE');   // serialize bookings per dentist
-            if (!in_array($time, free_slots($dentist, $date), true)) {
-                $pdo->rollBack();
-                $errors[] = 'That slot was just taken. Pick another.';
+            $pdo->query('SELECT id FROM dentists WHERE id = ' . (int)$dentist . ' FOR UPDATE')->fetchAll();
+            $stmt = $pdo->prepare(
+                "CALL sp_book_appointment(NULL, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?, 'Walk-in', NULL, NULL, NULL, NULL, 'confirmed', @new_appt_id)"
+            );
+            $stmt->execute([$name, $phone, $email !== '' ? $email : null, $service, $dentist, $date, $time . ':00']);
+            $stmt->closeCursor();
+
+            $newId = (int)$pdo->query('SELECT @new_appt_id')->fetchColumn();
+            $pdo->commit();
+            flash_set('success', 'Walk-in saved as Confirmed (appointment #' . $newId . ').');
+            redirect('appointments.php?view=' . $newId);
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) { $pdo->rollBack(); }
+            if (($e->errorInfo[1] ?? 0) === 1644) {
+                $errors[] = $e->errorInfo[2];
             } else {
-                $pdo->prepare('INSERT INTO appointments (full_name, phone, email, service_id, dentist_id, appt_date, appt_time, status)
-                               VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-                    ->execute([$name, $phone, $email !== '' ? $email : null, $service, $dentist, $date, $time . ':00', 'confirmed']);
-                $newId = (int)$pdo->lastInsertId();
-                $pdo->prepare('INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note) VALUES (?, ?, NULL, ?, ?)')
-                    ->execute([$newId, $_SESSION['user_id'], 'confirmed', 'Walk-in created by admin']);
-                $pdo->commit();
-                flash_set('success', 'Walk-in saved as Confirmed (appointment #' . $newId . ').');
-                redirect('appointments.php?view=' . $newId);
+                $errors[] = 'Could not save the appointment. Try again.';
             }
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }

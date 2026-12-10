@@ -53,9 +53,8 @@ try {
         back("error", "This appointment time has already passed.");
     }
 
+    $pdo->prepare("SET @current_user_id = ?")->execute([$userId]);
     $pdo->prepare("UPDATE appointments SET status = 'cancelled' WHERE appointment_id = ? AND user_id = ?")->execute([$id, $userId]);
-    $pdo->prepare("INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note) VALUES (?, ?, ?, 'cancelled', 'Cancelled by patient')")
-        ->execute([$id, $userId, $a["status"]]);
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {

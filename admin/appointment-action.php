@@ -58,9 +58,10 @@ switch ($action) {
         $pdo->prepare("UPDATE appointments SET appt_date = ?, appt_time = ?,
                        patient_seen_status = IF(status = 'confirmed' AND user_id IS NOT NULL, 'moved', patient_seen_status)
                        WHERE appointment_id = ?")->execute([$date, $time . ':00', $id]);
-        $pdo->prepare('INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$id, $_SESSION['user_id'], $status, $status, 'Rescheduled to ' . $date . ' ' . $time]);
-        flash_set('success', 'Appointment #' . $id . ' moved to ' . fmt_date($date) . ', ' . fmt_time($time) . '.');
+        $pdo->prepare('SET @current_user_id = ?')->execute([$_SESSION['user_id'] ?? null]);
+        $pdo->prepare("UPDATE appointments SET appt_date = ?, appt_time = ?,
+                       patient_seen_status = IF(status = 'confirmed' AND user_id IS NOT NULL, 'moved', patient_seen_status)
+                       WHERE appointment_id = ?")->execute([$date, $time . ':00', $id]);
         break;
 
     case 'notes':

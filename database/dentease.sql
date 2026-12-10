@@ -74,7 +74,7 @@ CREATE TABLE hmos (
   id   INT AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(80) NOT NULL UNIQUE,
   logo VARCHAR(150) NULL,
-  description VARCHAR(300) NULL           -- short text shown when a patient clicks the HMO on the Services page
+  description VARCHAR(300) NULL          -- short text shown when a patient clicks the HMO on the Services page
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------- dentists and services
@@ -274,3 +274,170 @@ INSERT INTO appointments (full_name, phone, email, service_id, dentist_id, appt_
  ('Demo Patient G', '0999 000 0007', 'g@example.com', 2, 1, DATE_SUB(@mon, INTERVAL 5 DAY), '15:30', 'Check-up',  'no_show'),
  ('Demo Patient H', '0999 000 0008', 'h@example.com', 5, 1, DATE_SUB(@mon, INTERVAL 14 DAY),'09:00', 'Extraction','rejected');
 INSERT INTO site_visits (visit_date, visits) VALUES (CURDATE(), 1);
+
+-- ================================================================
+-- DATABASE ADMINISTRATION REQUIREMENTS
+-- ================================================================
+
+-- 1. VIEW: Unified appointment summary
+CREATE VIEW vw_appointment_details AS
+SELECT 
+    a.appointment_id AS id,
+    a.appointment_id,
+    a.user_id,
+    a.full_name,
+    a.phone,
+    a.email,
+    a.service_id,
+    a.dentist_id,
+    a.status,
+    a.appt_date,
+    a.appt_time,
+    a.reason,
+    a.reject_reason,
+    a.created_at,
+    s.name AS service,
+    s.price AS service_price,
+    s.duration_min,
+    d.name AS dentist
+FROM appointments a
+LEFT JOIN services s ON s.id = a.service_id
+LEFT JOIN dentists d ON d.id = a.dentist_id;
+
+-- 2. TRIGGERS: Automatic audit trail into `appointment_logs.php`
+DELIMITER $$
+
+CREATE TRIGGER trg_appointments_after_insert
+AFTER INSERT ON appointments
+FOR EACH ROW
+BEGIN
+    INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note)
+    VALUES (
+        NEW.appointment_id,
+        NEW.user_id,
+        NULL,
+        NEW.status,
+        IF(NEW.user_id IS NULL, 'Walk-in created by admin', 'Booked online by patient')
+    );
+END$$
+
+CREATE TRIGGER trg_appointments_after_update
+AFTER UPDATE ON appointments
+FOR EACH ROW
+BEGIN
+
+    -- Log status changes (approve, reject, complete, no_show, cancel)
+    IF OLD.status <> NEW.status THEN
+        INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note)
+        VALUES (
+            NEW.appointment_id,
+            @current_user_id,
+            OLD.status,
+            NEW.status,
+            CASE 
+                WHEN NEW.status = 'rejected'  THEN NEW.reject_reason
+                WHEN NEW.status = 'cancelled' THEN 'Cancelled by patient'
+                ELSE NULL
+            END
+        );
+    -- Log reschedules (when date or time changes without a status change)
+    ELSEIF OLD.appt_date <> NEW.appt_date OR OLD.appt_time <> NEW.appt_time THEN
+        INSERT INTO appointment_logs (appointment_id, changed_by, old_status, new_status, note)
+        VALUES (
+            NEW.appointment_id,
+            @current_user_id,
+            OLD.status,
+            NEW.status,
+            CONCAT('Rescheduled to ', NEW.appt_date, ' ', TIME_FORMAT(NEW.appt_time, '%H:%i'))
+        );
+    END IF;
+END$$
+
+-- 3 & 4. STORED PROCEDURE + EXCEPTION HANDLING (`SIGNAL SQLSTATE '45000'`)
+DROP PROCEDURE IF EXISTS sp_book_appointment$$
+
+CREATE PROCEDURE sp_book_appointment(
+    IN p_user_id INT,
+    IN p_full_name VARCHAR(100),
+    IN p_dob DATE,
+    IN p_gender VARCHAR(20),
+    IN p_phone VARCHAR(30),
+    IN p_email VARCHAR(120),
+    IN p_address VARCHAR(255),
+    IN p_service_id INT,
+    IN p_dentist_id INT,
+    IN p_appt_date DATE,
+    IN p_appt_time TIME,
+    IN p_reason VARCHAR(255),
+    IN p_medical_conditions TEXT,
+    IN p_allergies TEXT,
+    IN p_medications TEXT,
+    IN p_past_treatments TEXT,
+    IN p_status VARCHAR(20),
+    OUT p_new_id INT
+)
+BEGIN
+    DECLARE v_day_of_week TINYINT;
+    DECLARE v_conflict_count INT DEFAULT 0;
+    DECLARE v_blocked_count INT DEFAULT 0;
+    DECLARE v_sched_count INT DEFAULT 0;
+
+    -- Exception Rule 1: Date cannot be in the past
+    IF p_appt_date < CURDATE() THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Appointment date cannot be in the past.';
+    END IF;
+
+    -- Exception Rule 2: Dentist must not be blocked on that date
+    SELECT COUNT(*) INTO v_blocked_count
+    FROM blocked_dates
+    WHERE dentist_id = p_dentist_id AND blocked_date = p_appt_date;
+
+    IF v_blocked_count > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'The selected dentist is unavailable (blocked date) on this day.';
+    END IF;
+
+    -- Exception Rule 3: Dentist must work on that day of week
+    SET v_day_of_week = WEEKDAY(p_appt_date) + 1;
+    SELECT COUNT(*) INTO v_sched_count
+    FROM schedules
+    WHERE dentist_id = p_dentist_id
+      AND day_of_week = v_day_of_week
+      AND p_appt_time >= start_time
+      AND p_appt_time < end_time;
+
+    IF v_sched_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'The selected time is outside the dentist''s working schedule.';
+    END IF;
+
+    -- Exception Rule 4: Prevent double-booking on active appointments
+    SELECT COUNT(*) INTO v_conflict_count
+    FROM appointments
+    WHERE dentist_id = p_dentist_id
+      AND appt_date = p_appt_date
+      AND appt_time = p_appt_time
+      AND status IN ('pending', 'confirmed');
+
+    IF v_conflict_count > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'That time slot was just booked by another patient. Please choose another time.';
+    END IF;
+
+    -- All checks passed: Insert appointment (fires trg_appointments_after_insert automatically)
+    INSERT INTO appointments (
+        user_id, full_name, date_of_birth, gender, phone, email, address,
+        service_id, dentist_id, appt_date, appt_time, reason,
+        medical_conditions, allergies, medications, past_treatments, status
+    ) VALUES (
+        p_user_id, p_full_name, p_dob, p_gender, p_phone, p_email, p_address,
+        p_service_id, p_dentist_id, p_appt_date, p_appt_time, p_reason,
+        p_medical_conditions, p_allergies, p_medications, p_past_treatments,
+        COALESCE(NULLIF(p_status, ''), 'pending')
+    );
+
+    SET p_new_id = LAST_INSERT_ID();
+END$$
+
+DELIMITER ;
